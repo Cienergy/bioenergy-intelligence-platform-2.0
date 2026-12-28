@@ -1,6 +1,7 @@
 /**
  * GET /api/data?file=bootstrap|dataset|summary — the desk dataset.
  */
+import { gzipSync } from "node:zlib";
 import BOOTSTRAP_JSON from "../server/data/bootstrap.js";
 import DATASET_JSON from "../server/data/dataset.js";
 
@@ -16,12 +17,30 @@ const SUMMARY_KEYS = [
   "sawmillCount",
 ];
 let summary = null;
+const gzipCache = new Map();
 
-function json(res, status, body) {
+function sendJson(req, res, status, body, cacheControl) {
+  const raw = Buffer.from(body);
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
-  res.setHeader("Cache-Control", "no-store");
-  res.end(JSON.stringify(body));
+  res.setHeader("Cache-Control", cacheControl);
+  res.setHeader("Vary", "Accept-Encoding");
+  const accept = String(req.headers?.["accept-encoding"] || "");
+  if (raw.length > 1024 && accept.includes("gzip")) {
+    let packed = gzipCache.get(body);
+    if (!packed) {
+      packed = gzipSync(raw);
+      gzipCache.set(body, packed);
+    }
+    res.setHeader("Content-Encoding", "gzip");
+    res.end(packed);
+    return;
+  }
+  res.end(raw);
+}
+
+function json(req, res, status, body) {
+  sendJson(req, res, status, JSON.stringify(body), "no-store");
 }
 
 function publicSummary() {
@@ -36,17 +55,11 @@ async function handler(req, res) {
   const url = new URL(req.url || "", "http://local");
   const file = url.searchParams.get("file") || "";
   if (file === "summary") {
-    res.statusCode = 200;
-    res.setHeader("Content-Type", "application/json");
-    res.setHeader("Cache-Control", "public, max-age=3600");
-    return res.end(publicSummary());
+    return sendJson(req, res, 200, publicSummary(), "public, max-age=3600");
   }
   const body = FILES[file];
-  if (!body) return json(res, 400, { ok: false, error: "file must be summary, bootstrap or dataset" });
-  res.statusCode = 200;
-  res.setHeader("Content-Type", "application/json");
-  res.setHeader("Cache-Control", "private, no-store");
-  res.end(body);
+  if (!body) return json(req, res, 400, { ok: false, error: "file must be summary, bootstrap or dataset" });
+  return sendJson(req, res, 200, body, "private, max-age=300");
 }
 
 export default handler;

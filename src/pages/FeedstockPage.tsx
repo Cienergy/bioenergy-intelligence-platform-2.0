@@ -211,7 +211,7 @@ export function FeedstockPage() {
             {view === "map" ? (
               <div>
                 <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7b8d97]">Geospatial catchment view</div>
-                <div className="h-[520px] overflow-hidden rounded-lg border border-line">
+                <div className="h-[360px] overflow-hidden rounded-lg border border-line md:h-[520px]">
                   <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">Loading map…</div>}>
                     <LocationMap
                       center={{ lat, lon, label: tehsil || district }}

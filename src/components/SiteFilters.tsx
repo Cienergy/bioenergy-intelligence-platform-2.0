@@ -4,7 +4,7 @@ import { cn } from "../lib/utils";
 export function PageHeading({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="mb-4">
-      <h1 className="text-[32px] font-semibold leading-tight tracking-tight text-[#004870]">{title}</h1>
+      <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[#004870] md:text-[32px]">{title}</h1>
       <p className="mt-1 text-sm text-[#5d7380]">{subtitle}</p>
     </div>
   );
@@ -16,7 +16,7 @@ export function FilterBar({ children }: { children: ReactNode }) {
 
 export function FilterField({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <label className={cn("flex min-w-[140px] flex-1 flex-col gap-1", className)}>
+    <label className={cn("flex min-w-[160px] flex-1 flex-col gap-1", className)}>
       <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7b8d97]">{label}</span>
       {children}
     </label>
@@ -69,7 +69,7 @@ export function KpiCard({
       type="button"
       onClick={onClick}
       className={cn(
-        "w-full rounded-lg px-4 py-3 text-left shadow-sm",
+        "flex min-h-[84px] w-full flex-col justify-center rounded-lg px-4 py-3 text-left shadow-sm md:min-h-[116px]",
         tones[Math.min(tone, tones.length - 1)],
         darkText ? "text-[#004870]" : "text-white",
         active && "ring-2 ring-[#004870] ring-offset-2"

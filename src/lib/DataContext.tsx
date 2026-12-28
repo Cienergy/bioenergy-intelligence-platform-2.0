@@ -182,7 +182,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       } else {
         startDeferred();
       }
-    }, 1200);
+    }, 200);
     return () => {
       window.clearTimeout(timer);
       if (idleId != null) window.cancelIdleCallback?.(idleId);

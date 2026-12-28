@@ -132,6 +132,57 @@ function findDistrict(districts: District[], state: string | null, district: str
   );
 }
 
+const GRID_DEG = 0.5;
+
+function gridKey(lat: number, lon: number) {
+  return `${Math.floor(lat / GRID_DEG)}:${Math.floor(lon / GRID_DEG)}`;
+}
+
+function buildGrid<T extends { lat: number | null; lon: number | null }>(rows: T[]) {
+  const grid = new Map<string, T[]>();
+  for (const row of rows) {
+    if (row.lat == null || row.lon == null) continue;
+    const key = gridKey(row.lat, row.lon);
+    const bucket = grid.get(key);
+    if (bucket) bucket.push(row);
+    else grid.set(key, [row]);
+  }
+  return grid;
+}
+
+/** Cells that can hold a point inside the radius, with a margin so border talukas stay in. */
+function nearbyFromGrid<T extends { lat: number | null; lon: number | null }>(
+  grid: Map<string, T[]>,
+  lat: number,
+  lon: number,
+  radiusKm: number
+) {
+  const latPad = radiusKm / 110.2 + GRID_DEG;
+  const edgeLat = Math.min(89, Math.max(Math.abs(lat - latPad), Math.abs(lat + latPad)));
+  const lonPad = radiusKm / (111.32 * Math.max(0.2, Math.cos((edgeLat * Math.PI) / 180))) + GRID_DEG;
+  const lat0 = Math.floor((lat - latPad) / GRID_DEG);
+  const lat1 = Math.floor((lat + latPad) / GRID_DEG);
+  const lon0 = Math.floor((lon - lonPad) / GRID_DEG);
+  const lon1 = Math.floor((lon + lonPad) / GRID_DEG);
+  const found: T[] = [];
+  for (let y = lat0; y <= lat1; y++) {
+    for (let x = lon0; x <= lon1; x++) {
+      const bucket = grid.get(`${y}:${x}`);
+      if (bucket) found.push(...bucket);
+    }
+  }
+  return found;
+}
+
+function districtLookup(districts: District[]) {
+  const exact = new Map<string, District>();
+  for (const district of districts) {
+    const key = `${normalizeStateName(district.state)}|${(district.district || "").toLowerCase().replace(/\s+/g, " ")}`;
+    if (!exact.has(key)) exact.set(key, district);
+  }
+  return exact;
+}
+
 function bandOf(score: number): "high" | "med" | "low" {
   if (score >= 70) return "high";
   if (score >= 45) return "med";
@@ -160,10 +211,14 @@ export function suggestTalukaLocations(
 
   // Nearby search pool: same state + neighbours (all geocoded talukas in dataset for border catchments)
   const nearbyPool = talukas.filter((t) => t.lat != null && t.lon != null);
+  const talukaGrid = buildGrid(nearbyPool);
   const R = filters.radiusKm;
 
   const geoPellets = pellets.filter((p) => p.lat != null && p.lon != null);
   const geoClosed = closed.filter((p) => p.lat != null && p.lon != null);
+  const pelletGrid = buildGrid(geoPellets);
+  const closedGrid = buildGrid(geoClosed);
+  const districtsByName = districtLookup(districts);
   // CBG plants usually lack lat/lon — count by district of talukas inside the radius
   const plantsByDistrict = new Map<string, number>();
   for (const p of plants) {
@@ -184,7 +239,7 @@ export function suggestTalukaLocations(
     let nTalukas = 0;
     const districtsHit = new Set<string>();
 
-    for (const o of nearbyPool) {
+    for (const o of nearbyFromGrid(talukaGrid, center.lat, center.lon, R)) {
       const dKm = haversineKm(center, { lat: o.lat!, lon: o.lon! });
       if (dKm > R) continue;
       nTalukas += 1;
@@ -212,11 +267,11 @@ export function suggestTalukaLocations(
     }
 
     let pelletsIn = 0;
-    for (const p of geoPellets) {
+    for (const p of nearbyFromGrid(pelletGrid, center.lat, center.lon, R)) {
       if (haversineKm(center, { lat: p.lat!, lon: p.lon! }) <= R) pelletsIn += 1;
     }
     let closedIn = 0;
-    for (const p of geoClosed) {
+    for (const p of nearbyFromGrid(closedGrid, center.lat, center.lon, R)) {
       if (haversineKm(center, { lat: p.lat!, lon: p.lon! }) <= R) closedIn += 1;
     }
 
@@ -224,7 +279,8 @@ export function suggestTalukaLocations(
     const competitors = isPellet ? pelletsIn : plantsIn;
     if (filters.maxCompetitors != null && competitors > filters.maxCompetitors) continue;
 
-    const district = findDistrict(districts, t.state, t.district);
+    const districtKey = `${normalizeStateName(t.state)}|${(t.district || "").toLowerCase().replace(/\s+/g, " ")}`;
+    const district = districtsByName.get(districtKey) || findDistrict(districts, t.state, t.district);
     const pipelineKm = district?.pipelineDistanceKm ?? null;
     const pipelineOk =
       !!district?.flagNearestPipeline ||

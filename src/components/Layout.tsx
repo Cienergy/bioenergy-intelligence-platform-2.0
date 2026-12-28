@@ -22,7 +22,7 @@ export function Layout() {
           </span>
         </Link>
         <div className="flex items-center gap-3">
-          <div className="hidden items-center rounded-full border border-line bg-[#f7fafb] p-0.5 sm:flex">
+          <div className="flex items-center rounded-full border border-line bg-[#f7fafb] p-0.5">
             <button
               type="button"
               className={cn("rounded-full px-3 py-1 text-xs font-semibold", mode === "cbg" ? "bg-navy text-white" : "text-muted")}
@@ -74,7 +74,12 @@ export function Layout() {
                   <button type="button" className="truncate text-left" onClick={() => activateSite(id)}>
                     {pin.label}
                   </button>
-                  <button type="button" aria-label={`Unpin ${pin.label}`} onClick={() => unpinSite(id)}>
+                  <button
+                    type="button"
+                    aria-label={`Unpin ${pin.label}`}
+                    className="grid h-6 w-6 shrink-0 place-items-center rounded text-sm"
+                    onClick={() => unpinSite(id)}
+                  >
                     ×
                   </button>
                 </div>
