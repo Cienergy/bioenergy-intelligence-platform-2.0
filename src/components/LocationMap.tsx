@@ -88,6 +88,20 @@ function centerPin() {
   return el;
 }
 
+function softened(style: ReturnType<typeof styleForBasemap>) {
+  return { ...style, layers: style.layers.map((layer) => (layer.type === "raster" ? { ...layer, paint: { ...layer.paint, "raster-saturation": -0.6, "raster-contrast": -0.25, "raster-brightness-min": 0.25 } } : layer)) };
+}
+
+function sitePin() {
+  const el = document.createElement("div");
+  el.className = "relative h-3 w-3 rounded-full border border-[#06466c] bg-[#3fa119]";
+  const label = document.createElement("span");
+  label.className = "absolute left-5 top-1/2 -translate-y-1/2 whitespace-nowrap text-[13px] font-bold text-[#3fa119] [text-shadow:0_0_3px_#fff,0_0_3px_#fff]";
+  label.textContent = "Site pin";
+  el.appendChild(label);
+  return el;
+}
+
 export function LocationMap({
   center,
   radiusKm,
@@ -144,7 +158,7 @@ export function LocationMap({
     try {
       map = new MaplibreMap({
         container: ref.current,
-        style: styleForBasemap(basemap),
+        style: simple ? softened(styleForBasemap(basemap)) : styleForBasemap(basemap),
         center: [center.lon, center.lat],
         zoom: 7,
         attributionControl: false,
@@ -232,13 +246,13 @@ export function LocationMap({
           id: "radius-fill",
           type: "fill",
           source: "radius",
-          paint: { "fill-color": "#3d7a55", "fill-opacity": 0.07 },
+          paint: simple ? { "fill-color": "#c7e8db", "fill-opacity": 0.52 } : { "fill-color": "#3d7a55", "fill-opacity": 0.07 },
         });
         map.addLayer({
           id: "radius-line",
           type: "line",
           source: "radius",
-          paint: { "line-color": simple ? "#2f9e44" : "#2f5d42", "line-width": simple ? 2.4 : 1.8, "line-dasharray": simple ? [1, 0] : [3, 2] },
+          paint: { "line-color": simple ? "#3fa119" : "#2f5d42", "line-width": simple ? 2.4 : 1.8, "line-dasharray": simple ? [1, 0] : [3, 2] },
         });
       }
 
@@ -408,7 +422,7 @@ export function LocationMap({
       markersRef.current = [];
 
       markersRef.current.push(
-        new Marker({ element: centerPin(), anchor: "bottom" })
+        new Marker(simple ? { element: sitePin(), anchor: "center" } : { element: centerPin(), anchor: "bottom" })
           .setLngLat([center.lon, center.lat])
           .addTo(map)
       );

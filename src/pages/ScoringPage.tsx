@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
+import { actionClass, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
+import { tpdToKtpa, withKtpa } from "../lib/deskFormat";
 import { priceFor, stateCodeOf } from "../lib/feedCatalog";
 import { DEFAULT_SCAN_FILTERS, suggestTalukaLocations, type TalukaSuggestion } from "../lib/scanLocations";
 import { bandFromScore } from "../lib/screening";
 import { siteId, useSite } from "../lib/SiteContext";
+import { matchesMedia } from "../lib/useMediaQuery";
 import { cn, fmt } from "../lib/utils";
 
 const ScanMap = lazy(() => import("../components/ScanMap").then((m) => ({ default: m.ScanMap })));
@@ -22,10 +24,16 @@ function scoreFor(row: TalukaSuggestion, priority: string) {
 type Band = "High" | "Medium" | "Low";
 
 function tone(label: Band) {
-  if (label === "High") return "bg-[#d9f5df] text-[#1d7a3a]";
-  if (label === "Medium") return "bg-[#f8efd0] text-[#8a6a12]";
-  return "bg-[#f8dede] text-[#9b3d3d]";
+  if (label === "High") return "bg-[#ddf4e5] text-[#27774d]";
+  if (label === "Medium") return "bg-[#fff2cc] text-[#bf9000]";
+  return "bg-[#fbe5d6] text-[#c00000]";
 }
+
+const MAP_BANDS: [Band, string][] = [
+  ["High", "Green Sites"],
+  ["Medium", "Yellow Sites"],
+  ["Low", "Red Sites"],
+];
 
 export function ScoringPage() {
   const { data, mode, loading, error, params } = useData();
@@ -34,6 +42,7 @@ export function ScoringPage() {
   const [priority, setPriority] = useState("score");
   const [radiusKm, setRadiusKm] = useState(60);
   const [view, setView] = useState<"list" | "map">("list");
+  const [mapBand, setMapBand] = useState<Band | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [ranking, setRanking] = useState(false);
   const [rows, setRows] = useState<(TalukaSuggestion & { rankScore: number })[]>([]);
@@ -73,7 +82,10 @@ export function ScoringPage() {
     return () => window.clearTimeout(handle);
   }, [data, state, radiusKm, mode, params, priority]);
 
-  const selected = rows.find((row) => row.id === selectedId) || rows[0] || null;
+  const shownBand = mapBand ?? MAP_BANDS.find(([band]) => rows.some((row) => bandFromScore(row.rankScore) === band))?.[0] ?? "High";
+  const mapRows = useMemo(() => rows.map((row) => ({ ...row, score: row.rankScore })), [rows]);
+  const bandRows = mapRows.filter((row) => bandFromScore(row.rankScore) === shownBand);
+  const selected = rows.find((row) => row.id === selectedId) || (view === "map" ? bandRows[0] : null) || rows[0] || null;
 
   const pinSelected = () => {
     if (!selected?.taluka.lat || !selected.taluka.lon || !selected.taluka.state || !selected.taluka.district) return;
@@ -116,7 +128,7 @@ export function ScoringPage() {
             ))}
           </select>
         </FilterField>
-        <FilterField label="Ranking priority" className="min-w-[200px]">
+        <FilterField label="Ranking priority" className="min-w-[200px] lg:max-w-[240px]">
           <select className={selectClass} value={priority} onChange={(e) => setPriority(e.target.value)}>
             <option value="score">Overall Feasibility Score</option>
             <option value="feedstock">Feedstock Availability</option>
@@ -139,7 +151,7 @@ export function ScoringPage() {
             <option value="map">Map View</option>
           </select>
         </FilterField>
-        <Link to="/compare" className="inline-flex h-8 items-center rounded-md bg-[#00a78e] px-4 text-xs font-semibold text-white">
+        <Link to="/compare" className={actionClass}>
           Compare Sites
         </Link>
       </FilterBar>
@@ -154,7 +166,7 @@ export function ScoringPage() {
                 key={id}
                 type="button"
                 onClick={() => activateSite(id)}
-                className={cn("rounded-full px-3 py-1 text-xs font-semibold", active ? "bg-[#004870] text-white" : "border border-line bg-white text-navy")}
+                className={cn("rounded-md px-3 py-1 text-xs font-semibold", active ? "bg-[#004870] text-white" : "border border-line bg-white text-navy")}
               >
                 {active ? "Active" : "Select"} · {pin.label}
               </button>
@@ -168,59 +180,83 @@ export function ScoringPage() {
           Loading…
         </div>
       ) : (
-        <div className="fit-body grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,0.7fr)]">
-          <div className="fit-col overflow-hidden rounded-lg border border-line bg-white">
-            <div className="shrink-0 bg-[#5d6b73] px-3 py-1.5 text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
+        <div className="fit-body grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)] lg:gap-10">
+          <div className="fit-col overflow-hidden rounded-b-lg border border-line bg-[#f2f2f2]">
+            <div className="deck-bar bg-[#808080]">
               Location ranking – {view === "list" ? "list view" : state}
             </div>
             {view === "map" ? (
-              <div className="fit-map h-[360px] md:h-[480px]">
-                <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">Loading map…</div>}>
-                  <ScanMap suggestions={rows} selectedId={selected?.id ?? null} radiusKm={radiusKm} onSelect={setSelectedId} />
-                </Suspense>
+              <div className="fit-col relative flex-1">
+                <div className="fit-map h-[360px] md:h-[480px]">
+                  <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">Loading map…</div>}>
+                    <ScanMap suggestions={mapRows} selectedId={selected?.id ?? null} radiusKm={radiusKm} onSelect={setSelectedId} inset={matchesMedia("(min-width: 640px)") ? { right: 180 } : undefined} />
+                  </Suspense>
+                </div>
+                <div className="flex max-h-[260px] flex-col gap-1.5 p-2 sm:absolute sm:right-3 sm:top-3 sm:max-h-[75%] sm:w-[170px] sm:p-0">
+                  <select aria-label="Sites" className="deck-chip chip-teal w-full shrink-0 font-normal" value={shownBand} onChange={(e) => { setMapBand(e.target.value as Band); setSelectedId(null); }}>
+                    {MAP_BANDS.map(([band, label]) => <option key={band} value={band}>{label}</option>)}
+                  </select>
+                  <div className="scroller min-h-0 max-h-[200px] overflow-y-auto border border-[#bfbfbf] bg-white sm:max-h-none">
+                    <table className="w-full table-fixed text-xs">
+                      <thead className="sticky top-0 bg-[#d9d9d9] text-[#404040]">
+                        <tr><th className="px-2 py-1 text-left font-bold">Sites</th><th className="w-12 border-l border-[#bfbfbf] py-1 font-bold">Score</th></tr>
+                      </thead>
+                      <tbody>
+                        {bandRows.map((row) => (
+                          <tr key={row.id} onClick={() => setSelectedId(row.id)} className={cn("cursor-pointer border-t border-[#d9d9d9]", selected?.id === row.id && "bg-[#f0f6f3] font-bold")}>
+                            <td className="truncate"><button type="button" className="w-full truncate px-2 py-1 text-left">{row.taluka.taluka}</button></td>
+                            <td className="border-l border-[#d9d9d9] text-center">{row.rankScore}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               </div>
             ) : (
-              <div className="scroller scroller-fixed p-2">
-                {rows.map((row) => (
-                  <button
-                    key={row.id}
-                    type="button"
-                    onClick={() => setSelectedId(row.id)}
-                    className={cn("mb-0.5 flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left", selected?.id === row.id && "bg-[#e7f6f3]")}
-                  >
-                    <span className="min-w-0 flex-1 text-xs font-medium text-navy">
-                      <span className="block truncate">{row.taluka.taluka}, {row.district?.stateCode || row.taluka.state}</span>
-                    </span>
-                    <span className="hidden h-2 w-28 shrink-0 overflow-hidden rounded-full bg-[#e6ecef] sm:block sm:w-40 md:flex-1">
-                      <span className="block h-full rounded-full bg-[#00a78e]" style={{ width: `${Math.max(4, row.rankScore)}%` }} />
-                    </span>
-                    <span className="w-14 text-right text-xs font-semibold tabular-nums text-navy">{row.rankScore}/100</span>
-                  </button>
-                ))}
+              <div className="scroller scroller-fixed px-4 py-3">
+                {rows.map((row) => {
+                  const on = selected?.id === row.id;
+                  return (
+                    <button
+                      key={row.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setSelectedId(row.id)}
+                      className={cn("grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_60px] items-center gap-3 py-2 text-left text-sm sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)_64px]", on && "font-bold")}
+                    >
+                      <span className="truncate text-[#102b3a]">{row.taluka.taluka}, {row.district?.stateCode || row.taluka.state}</span>
+                      <span className="h-4 overflow-hidden rounded border border-[#e5eeeb] bg-[#d9d9d9]">
+                        <span className={cn("block h-full rounded", bandFromScore(row.rankScore) === "High" ? "bg-[#76c943]" : "bg-[#00a78e]")} style={{ width: `${Math.max(4, row.rankScore)}%` }} />
+                      </span>
+                      <span className="text-[#06466c]">{row.rankScore}/100</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
 
-          <aside className="scroller self-start rounded-lg border border-line bg-white p-3">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7b8d97]">
+          <aside className="scroller self-start lg:pt-8">
+            <div className="deck-label">
               {selected ? `${selected.taluka.taluka} - screening scorecard` : "Screening scorecard"}
             </div>
             {selected ? (
-              <div className="mt-2 space-y-1.5">
+              <div className="mt-3 max-w-[380px] space-y-1.5">
                 {([
-                  ["Overall Feasibility Score", overall, `${selected.rankScore}/100`],
-                  ["Feedstock Availability", feedstockBand, `${fmt(selected.biomassInRadiusKtpa, 0)} KTPA`],
-                  ["Delivered Feedstock Cost", costBand, `₹ ${fmt(delivered, 0)}/MT`],
-                  ["CGD / GA Demand", demandBand, `${fmt(selected.demandTpd, 1)} TPD`],
-                  ["Pipeline Injection Optionality", pipeBand, selected.pipelineKm == null ? "—" : `${fmt(selected.pipelineKm, 0)} km`],
+                  ["Feedstock Availability", feedstockBand, withKtpa(selected.biomassInRadiusKtpa)],
+                  ["Delivered Feedstock Cost", costBand, `${fmt(delivered, 0)} INR/ MT`],
                   ["Cultivation Suitability", selected.district?.energyCropSuitability || bandFromScore(Math.min(100, selected.totalSurplusInRadiusKtpa)), ""],
-                ] as [string, Band, string][]).map(([label, value, detail]) => (
-                  <div key={label} title={detail || undefined} className="flex items-center justify-between gap-3 rounded-md bg-[#f7fafb] px-2.5 py-1.5 text-xs">
+                  ["CGD / GA Demand", demandBand, withKtpa(tpdToKtpa(selected.demandTpd))],
+                  ["Pipeline Injection Optionality", pipeBand, selected.pipelineKm == null ? "—" : `${fmt(selected.pipelineKm, 0)} Km`],
+                  ["Overall Feasibility Score", overall, `${selected.rankScore}/100`],
+                ] as [string, Band, string][]).map(([label, value, detail], index) => (
+                  <div key={label} title={detail || undefined} className={cn("flex items-center justify-between gap-3 rounded border border-line px-4 py-1.5 text-[13px] text-[#102b3a]", index % 2 ? "bg-[#f0f6f3]" : "bg-white")}>
                     <span className="min-w-0">{label}</span>
-                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", tone(value))}>{value}</span>
+                    <span className={cn("mr-2 w-[72px] shrink-0 rounded-lg py-1 text-center text-[11px] font-bold sm:mr-6", tone(value))}>{value}</span>
                   </div>
                 ))}
-                <button type="button" onClick={pinSelected} className="mt-1 h-8 w-full rounded-md bg-[#004870] text-xs font-semibold text-white">
+                <button type="button" onClick={pinSelected} className="mt-2 h-9 w-full rounded-md bg-[#004870] text-[13px] font-bold text-white">
                   Add to compare
                 </button>
               </div>

@@ -1,30 +1,32 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", "Source Sans 3", "Segoe UI", sans-serif;
-  --font-display: "Inter", "Source Sans 3", "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* Palette and type taken from slides 1-20 of the concept deck. */
+  --font-sans: "Aptos", "Aptos Display", "Segoe UI", "Inter", system-ui, sans-serif;
+  --font-display: "Aptos", "Aptos Display", "Segoe UI", "Inter", system-ui, sans-serif;
+  --font-mono: "Aptos", "Aptos Display", "Segoe UI", "Inter", system-ui, sans-serif;
+  --shadow-deck: 2px 2px 4px rgb(0 0 0 / 0.4);
 
   --color-navy: #004870;
-  --color-navy-2: #0b5f86;
+  --color-navy-2: #0b6c76;
   --color-canvas: #ffffff;
   --color-card: #ffffff;
-  --color-line: #d7dee3;
-  --color-ink: #123044;
-  --color-muted: #5d7380;
+  --color-line: #dce8e5;
+  --color-ink: #102b3a;
+  --color-muted: #647780;
   --color-leaf: #00a78e;
-  --color-leaf-soft: #7dcdc0;
-  --color-mist: #e7f6f3;
-  --color-invest: #02594c;
-  --color-invest-bg: #d8f4ee;
-  --color-watch: #8a6a3a;
-  --color-watch-bg: #f8efd8;
-  --color-pass: #9b3d3d;
-  --color-pass-bg: #f3dede;
+  --color-leaf-soft: #00c8ab;
+  --color-mist: #f0f6f3;
+  --color-invest: #27774d;
+  --color-invest-bg: #ddf4e5;
+  --color-watch: #bf9000;
+  --color-watch-bg: #fff2cc;
+  --color-pass: #c00000;
+  --color-pass-bg: #fbe5d6;
   --color-biomass: #00a78e;
   --color-mill: #004870;
-  --color-competitor: #b07a3a;
-  --color-closed: #9b3d3d;
+  --color-competitor: #ed7d31;
+  --color-closed: #c00000;
   --color-pipe: #0b6c76;
 }
 
@@ -40,7 +42,7 @@
     font-family: var(--font-sans);
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
-    background: #f4f7f8;
+    background: #ffffff;
   }
 
   * {
@@ -69,6 +71,76 @@
 
 /* Desktop pages fill the viewport; only the panels inside them scroll. */
 @layer components {
+  .deck-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #647780;
+  }
+  .deck-caption {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-align: center;
+    color: #647780;
+  }
+  .deck-bar {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    background: #a6a6a6;
+    color: #fff;
+  }
+  .deck-chip {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 32px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.15;
+    box-shadow: 2px 2px 4px rgb(0 0 0 / 0.4);
+  }
+  .chip-teal,
+  .chip-navy,
+  .chip-lime {
+    font-weight: 700;
+    color: #fff;
+  }
+  .chip-teal { background: #00bca1; }
+  .chip-navy { background: #004870; }
+  .chip-lime { background: #8dd255; justify-content: center; text-align: center; text-align-last: center; }
+  .chip-white { background: #fff; color: #404040; justify-content: center; text-align: center; }
+  select.deck-select,
+  select.deck-chip {
+    appearance: none;
+    padding-right: 22px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23647780' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 8px 5px;
+  }
+  select.deck-chip {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E");
+  }
+  select.deck-chip option { background: #fff; color: #102b3a; }
+  .deck-num {
+    appearance: textfield;
+    min-width: 0;
+    background: transparent;
+    text-align: center;
+    outline: none;
+  }
+  .deck-num::-webkit-inner-spin-button,
+  .deck-num::-webkit-outer-spin-button { appearance: none; margin: 0; }
+  .maplibregl-map { font-family: inherit; }
   .fit-page {
     display: flex;
     flex-direction: column;
@@ -84,7 +156,7 @@
   .scroller {
     overflow-x: auto;
     scrollbar-width: thin;
-    scrollbar-color: #8fa3ae #eef2f4;
+    scrollbar-color: #767171 #d9d9d9;
   }
   .scroller-fixed {
     overflow-y: auto;

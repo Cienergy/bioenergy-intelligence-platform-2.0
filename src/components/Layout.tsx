@@ -14,38 +14,38 @@ export function Layout() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-white text-ink">
-      <header className="no-print flex h-[48px] shrink-0 items-center justify-between border-b border-[#e6ecef] bg-white px-4">
+      <header className="no-print flex h-[52px] shrink-0 items-center justify-between bg-white px-4">
         <Link to="/" className="flex items-center gap-3">
-          <span className="h-6 w-[5px] rounded-sm bg-[#7ac943]" aria-hidden />
-          <span className="text-lg font-semibold tracking-tight text-[#004870]">Cienergy</span>
-          <span className="hidden text-[10px] font-semibold uppercase tracking-[0.18em] text-[#7b8d97] sm:inline">
+          <span className="h-7 w-2.5 border border-[#76c943] bg-[#8dd255]" aria-hidden />
+          <span aria-label="Cienergy" className="text-[26px] font-bold leading-none text-[#004870]">C<span className="text-[#8dd255]">i</span>energy</span>
+          <span className="ml-2 hidden text-[10px] font-bold uppercase tracking-[0.15em] text-[#404040] sm:inline">
             Bioenergy Intelligence
           </span>
         </Link>
         <div className="flex items-center gap-3">
-          <div className="flex items-center rounded-full border border-line bg-[#f7fafb] p-0.5">
+          <div className="flex items-center rounded-md border border-line bg-[#f2f2f2] p-0.5">
             <button
               type="button"
-              className={cn("rounded-full px-3 py-1 text-xs font-semibold", mode === "cbg" ? "bg-navy text-white" : "text-muted")}
+              className={cn("rounded px-3 py-0.5 text-xs font-bold", mode === "cbg" ? "bg-leaf text-white" : "text-muted")}
               onClick={() => setMode("cbg")}
             >
               CBG
             </button>
             <button
               type="button"
-              className={cn("rounded-full px-3 py-1 text-xs font-semibold", mode === "pellet" ? "bg-navy text-white" : "text-muted")}
+              className={cn("rounded px-3 py-0.5 text-xs font-bold", mode === "pellet" ? "bg-leaf text-white" : "text-muted")}
               onClick={() => setMode("pellet")}
             >
               Pellets
             </button>
           </div>
-          {active?.id === "feedstock" ? <span className="hidden text-xs text-[#9aa8b0] md:inline">Platform concept | MVP shell</span> : null}
+          {active?.id === "feedstock" ? <span className="hidden text-xs text-muted md:inline">Platform concept | MVP shell</span> : null}
         </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="no-print hidden h-full w-[200px] shrink-0 flex-col bg-[#004870] px-2 py-3 text-white md:flex">
-          <nav className="flex flex-1 flex-col gap-1">
+        <aside className="no-print mb-3 ml-4 hidden w-[200px] shrink-0 flex-col rounded-[10px] border border-[#06466c] bg-[#004870] px-2.5 py-4 text-white shadow-deck md:flex">
+          <nav className="flex flex-1 flex-col gap-2">
             {PLATFORM_MODULES.map((mod) => {
               const selected = active?.id === mod.id;
               return (
@@ -55,18 +55,18 @@ export function Layout() {
                   end={mod.to === "/"}
                   onMouseEnter={() => mod.to !== "/" && ensureDataset()}
                   className={cn(
-                    "relative rounded-lg px-3 py-2 text-xs leading-snug text-white/85 transition hover:bg-white/10",
-                    selected && "bg-[#0b6c76] font-semibold text-white"
+                    "relative flex items-center gap-2 rounded-lg border border-transparent px-3 py-2.5 text-[13px] leading-tight text-white transition hover:bg-white/10",
+                    selected && "border-[#17668a] bg-[#0b6c76] font-bold hover:bg-[#0b6c76]"
                   )}
                 >
-                  {selected ? <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-[#7ac943]" /> : null}
-                  <span className="mr-2 text-[11px] font-semibold text-[#7ac943]">{mod.number}</span>
+                  {selected ? <span className="absolute -inset-y-px -left-px w-[5px] bg-[#8dd255]" /> : null}
+                  <span className={cn("text-[11px] font-bold", selected && "text-[#8dd255]")}>{mod.number}</span>
                   {mod.navLabel}
                 </NavLink>
               );
             })}
           </nav>
-          <div className="space-y-2 px-2 pb-1 text-[11px] text-white/70">
+          <div className="space-y-2 px-2 pb-1 text-[11px] text-[#a9c7d4]">
             {pins.map((pin) => {
               const id = siteId(pin);
               const on = site ? siteId(site) === id : false;
@@ -99,14 +99,14 @@ export function Layout() {
                 to={mod.to}
                 end={mod.to === "/"}
                 className={({ isActive }) =>
-                  cn("whitespace-nowrap rounded-full px-3 py-1 text-xs", isActive ? "bg-navy text-white" : "bg-mist text-navy")
+                  cn("whitespace-nowrap rounded-md px-3 py-1 text-xs", isActive ? "bg-navy text-white" : "bg-mist text-navy")
                 }
               >
                 {mod.number} {mod.navLabel}
               </NavLink>
             ))}
           </nav>
-          <main style={{ "--desk-header": "48px" } as CSSProperties} className="min-h-0 min-w-0 flex-1 overflow-auto px-4 py-3 md:px-5">
+          <main style={{ "--desk-header": "52px" } as CSSProperties} className="min-h-0 min-w-0 flex-1 overflow-auto px-4 pb-3 pt-1 md:px-6">
             <ErrorBoundary label="This page hit a problem" resetKey={pathname}>
               <Outlet />
             </ErrorBoundary>

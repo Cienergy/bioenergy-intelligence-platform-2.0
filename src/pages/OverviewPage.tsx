@@ -1,29 +1,45 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useData } from "../lib/DataContext";
 import { PLATFORM_MODULES } from "../lib/modules";
+import { cn } from "../lib/utils";
 
 export function OverviewPage() {
   const { ensureDataset } = useData();
+  const [marked, setMarked] = useState("feedstock");
   const modules = PLATFORM_MODULES.filter((mod) => mod.id !== "overview");
 
   return (
-    <div>
-      <h1 className="text-2xl font-semibold leading-tight tracking-tight text-[#004870] md:text-[32px]">
-        Bioenergy Intelligence Platform<sup className="ml-1 text-base">TM</sup>
+    <div className="fit-page text-[#004870] md:px-2 md:pt-3">
+      <h1 className="text-3xl font-bold leading-tight md:text-[44px]">
+        Bioenergy Intelligence Platform<sup className="text-xl md:text-2xl">TM</sup>
       </h1>
-      <p className="mt-1 text-sm text-[#3d5563]">Technology-driven decisions, from feedstock to carbon value</p>
+      <p className="mt-1 text-base md:text-lg">Technology-driven decisions, from feedstock to carbon value</p>
 
-      <div className="mt-5 grid gap-3 sm:mt-8 sm:grid-cols-2 xl:grid-cols-5">
-        {modules.map((mod) => (
-          <Link
-            key={mod.id}
-            to={mod.to}
-            onMouseEnter={() => ensureDataset()}
-            className="flex min-h-[72px] flex-col rounded-2xl bg-[#008a76] p-3 text-white shadow-[0_10px_24px_rgba(0,72,112,0.12)] transition hover:bg-[#007866] sm:min-h-[120px]"
-          >
-            <span className="text-xs font-semibold text-[#d7f6ef]">{mod.number}</span>
-            <span className="mt-2 text-base font-semibold leading-snug">{mod.title}</span>
-          </Link>
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 md:my-auto md:py-8 lg:grid-cols-5">
+        {modules.map((mod, index) => (
+          <div key={mod.id} className="relative">
+            <Link
+              to={mod.to}
+              onMouseEnter={() => {
+                ensureDataset();
+                setMarked(mod.id);
+              }}
+              onFocus={() => setMarked(mod.id)}
+              className={cn(
+                "flex h-full min-h-[88px] flex-col rounded-[20px] border p-3 text-white shadow-[4px_5px_0_#d0cece] lg:min-h-[170px]",
+                index % 2 ? "border-[#0b6c76] bg-[#00a38c]" : "border-[#0b6c76] bg-[#008a76]"
+              )}
+            >
+              <span className="text-xs font-bold">{mod.number}</span>
+              <span className="mt-3 text-[15px] font-bold leading-tight">{mod.title}</span>
+            </Link>
+            {marked === mod.id ? (
+              <svg viewBox="0 0 32 26" className="absolute -bottom-12 left-1/2 hidden h-7 w-8 -translate-x-1/2 lg:block" aria-hidden>
+                <path d="M16 1 31 25H1Z" fill="#8dd255" stroke="#3fa119" />
+              </svg>
+            ) : null}
+          </div>
         ))}
       </div>
     </div>

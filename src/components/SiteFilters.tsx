@@ -1,30 +1,33 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { cn } from "../lib/utils";
 
-export function PageHeading({ title, subtitle }: { title: string; subtitle?: string }) {
+export function PageHeading({ title, subtitle, navy = false }: { title: string; subtitle?: string; navy?: boolean }) {
   return (
     <div className="mb-2 shrink-0">
-      <h1 className="text-xl font-semibold leading-tight tracking-tight text-[#004870] md:text-2xl">{title}</h1>
-      {subtitle ? <p className="mt-0.5 text-xs text-[#5d7380]">{subtitle}</p> : null}
+      <h1 className={cn("text-2xl font-bold leading-tight md:text-[28px]", navy ? "text-[#004870]" : "text-[#06466c]")}>{title}</h1>
+      {subtitle ? <p className={cn("text-[13px]", navy ? "text-[#004870]" : "text-[#647780]")}>{subtitle}</p> : null}
     </div>
   );
 }
 
 export function FilterBar({ children }: { children: ReactNode }) {
-  return <div className="mb-3 flex shrink-0 flex-wrap items-end gap-2 border-b border-[#e6ecef] pb-2.5">{children}</div>;
+  return <div className="-mx-4 mb-3 flex shrink-0 flex-wrap items-end gap-2.5 border-b border-[#d9d9d9] px-4 pb-2.5 md:-mx-6 md:px-6">{children}</div>;
 }
 
 export function FilterField({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <label className={cn("flex min-w-[130px] flex-1 flex-col gap-0.5", className)}>
-      <span className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-[#7b8d97]">{label}</span>
+    <label className={cn("flex min-w-[130px] flex-1 flex-col gap-1", !className?.includes("max-w") && "lg:max-w-[220px]", className)}>
+      <span className="deck-label whitespace-nowrap">{label}</span>
       {children}
     </label>
   );
 }
 
 export const selectClass =
-  "h-8 w-full min-w-0 rounded-md border border-[#d5dee3] bg-[#f7f9fa] px-2 text-xs text-[#123044] outline-none focus:border-[#00a78e]";
+  "deck-select h-9 w-full min-w-0 rounded-md border border-[#dce8e5] bg-[#f2f2f2] px-2.5 text-[13px] text-[#102b3a] outline-none focus:border-[#00a78e]";
+
+export const actionClass =
+  "inline-flex h-9 min-w-[150px] shrink-0 items-center justify-center rounded-md bg-[#00a78e] px-5 text-[13px] font-bold text-white transition hover:bg-[#008673] disabled:cursor-not-allowed disabled:opacity-50 lg:ml-auto";
 
 export function ActionButton({
   children,
@@ -36,16 +39,13 @@ export function ActionButton({
   disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="h-8 shrink-0 rounded-md bg-[#00a78e] px-4 text-xs font-semibold text-white transition hover:bg-[#00967f] disabled:cursor-not-allowed disabled:opacity-50"
-    >
+    <button type="button" disabled={disabled} onClick={onClick} className={actionClass}>
       {children}
     </button>
   );
 }
+
+export const KPI_TONES = ["#00584b", "#008673", "#00a38c", "#00c8ab", "#00e2c2"];
 
 export function KpiCard({
   value,
@@ -60,21 +60,19 @@ export function KpiCard({
   active?: boolean;
   onClick?: () => void;
 }) {
-  const tones = ["bg-[#02594c]", "bg-[#0b7d6c]", "bg-[#00a38c]", "bg-[#00c8ab]", "bg-[#00e2c2] text-[#004870]"];
-  const darkText = tone >= 4;
   return (
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
+      style={{ background: KPI_TONES[Math.min(tone, KPI_TONES.length - 1)] }}
       className={cn(
-        "flex min-h-0 w-full flex-1 flex-col justify-center rounded-lg px-3 py-2 text-left shadow-sm",
-        tones[Math.min(tone, tones.length - 1)],
-        darkText ? "text-[#004870]" : "text-white",
+        "flex w-full flex-col justify-center rounded-md px-3 py-2 text-left text-white shadow-deck",
         active && "outline-2 outline-offset-1 outline-[#004870]"
       )}
     >
-      <div className="text-sm font-semibold leading-snug tabular-nums">{value}</div>
-      <div className={cn("mt-0.5 text-[11px] leading-tight", darkText ? "text-[#004870]/80" : "text-white/90")}>{label}</div>
+      <div className="text-[13px] font-bold leading-snug">{value}</div>
+      <div className="text-[11px] leading-tight">{label}</div>
     </button>
   );
 }
@@ -108,16 +106,16 @@ export function DataTable({
   return (
     <div className="fit-col flex-1">
       {applied.length ? (
-        <div className="mb-1 shrink-0 text-[11px] text-[#5d7380]">Filtered by {applied.join(" · ")}</div>
+        <div className="mb-1 shrink-0 text-[11px] text-muted">Filtered by {applied.join(" · ")}</div>
       ) : null}
-      <div className="scroller scroller-fixed rounded-lg border border-[#d7dee3] bg-white">
-        <table className="min-w-full text-xs">
-          <thead className="sticky top-0 z-10 bg-[#00a78e] text-white">
+      <div className="scroller scroller-fixed bg-white">
+        <table className="min-w-full border-separate border-spacing-0 text-xs">
+          <thead className="sticky top-0 z-10 bg-[#00bca1] text-white">
             <tr>
               {headers.map((header, index) => (
                 <th
                   key={header}
-                  className={cn("px-1.5 py-1.5 align-middle font-semibold leading-tight", numericSet.has(index) ? "text-center" : "text-left")}
+                  className={cn("border-b border-r border-white px-1.5 py-1.5 align-middle font-bold leading-tight", numericSet.has(index) ? "text-center" : "text-left")}
                 >
                   <span className="inline-flex items-center gap-1">
                     {header}
@@ -134,7 +132,7 @@ export function DataTable({
                   </span>
                   {filterable && open === index ? (
                     <select
-                      className="mt-1 block w-full rounded border border-white/30 bg-white px-1 py-0.5 text-[11px] font-normal text-[#123044]"
+                      className="mt-1 block w-full rounded border border-white/30 bg-white px-1 py-0.5 text-[11px] font-normal text-[#102b3a]"
                       value={filters[index] || ""}
                       onChange={(e) => {
                         setFilters((current) => ({ ...current, [index]: e.target.value }));
@@ -153,14 +151,14 @@ export function DataTable({
           </thead>
           <tbody>
             {visible.map((row, index) => (
-                <tr key={index} className={index % 2 ? "bg-[#f4f7f8]" : "bg-white"}>
+                <tr key={index} className={index % 2 ? "bg-[#f2f2f2]" : "bg-[#d9d9d9]"}>
                   {row.map((cell, cellIndex) => (
                     <td
                       key={cellIndex}
                       className={cn(
-                        "px-1.5 py-1 text-[#123044]",
+                        "border-b border-r border-white px-1.5 py-1 text-[#102b3a]",
                         numericSet.has(cellIndex) && "whitespace-nowrap text-center tabular-nums",
-                        cell === "—" && "text-center text-[10px] text-[#9aa8b0]"
+                        cell === "—" && "text-center text-[10px] text-[#647780]"
                       )}
                     >
                       {cell}
@@ -170,12 +168,12 @@ export function DataTable({
               ))}
           </tbody>
             {total ? (
-              <tfoot className="sticky bottom-0 z-10 bg-[#5d6b73] text-white">
+              <tfoot className="sticky bottom-0 z-10 bg-[#a6a6a6] text-white">
               <tr>
                 {total.map((cell, index) => (
                   <td
                     key={index}
-                    className={cn("px-1.5 py-1.5 align-middle font-semibold leading-tight", numericSet.has(index) && "text-center tabular-nums")}
+                    className={cn("border-r border-white px-1.5 py-1.5 align-middle font-bold leading-tight", numericSet.has(index) && "text-center tabular-nums")}
                   >
                     {cell}
                   </td>

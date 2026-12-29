@@ -70,9 +70,30 @@ export function dash(value: string | number | null | undefined) {
   return String(value);
 }
 
-export function qty(value: number | null | undefined, digits = 0) {
+/** Operating days behind every TPD to KTPA conversion, matching the plant model defaults. */
+export const CBG_DAYS = 340;
+export const PELLET_DAYS = 300;
+
+export function tpdToKtpa(tpd: number | null | undefined, days = CBG_DAYS) {
+  return ((tpd || 0) * days) / 1000;
+}
+
+export function ktpa(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return "—";
+  const abs = Math.abs(value);
+  if (abs > 0 && abs < 0.01) return "<0.01";
+  const digits = abs >= 100 ? 0 : abs >= 10 ? 1 : 2;
+  return value.toLocaleString("en-IN", { maximumFractionDigits: digits });
+}
+
+export function withKtpa(value: number | null | undefined) {
+  return `${ktpa(value)} KTPA`;
+}
+
+/** Table cell: missing or zero quantities show as a dash. */
+export function qty(value: number | null | undefined) {
   if (value == null || !Number.isFinite(value) || value === 0) return "—";
-  return value.toLocaleString("en-IN", { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  return ktpa(value);
 }
 
 export function km(value: number | null | undefined) {

@@ -1,20 +1,18 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { MapPinned, X } from "lucide-react";
-import { Eyebrow, MapStage, glass } from "../components/MapStage";
+import { X } from "lucide-react";
 import { PointsMap, type MapPoint, type MapRing } from "../components/PointsMap";
-import { Button } from "../components/ui";
+import { actionClass, PageHeading } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
 import { buildLocationCatchment, type LocationCatchment } from "../lib/locationCatchment";
 import { catchmentBounds } from "../lib/mapCamera";
 import { locationHref, siteId, useSite, type SelectedSite } from "../lib/SiteContext";
 import { findDistrictInState } from "../lib/types";
 import { priceFor, stateCodeOf } from "../lib/feedCatalog";
-import { feedLabel } from "../lib/deskFormat";
-import { DESKTOP_QUERY, useMediaQuery } from "../lib/useMediaQuery";
+import { feedLabel, tpdToKtpa, withKtpa } from "../lib/deskFormat";
 import { cn, fmt } from "../lib/utils";
 
-const PIN_COLORS = ["#2f6b4f", "#b5722e", "#3b6ea5"];
+const PIN_COLORS = ["#004870", "#008673", "#3fa119"];
 const LETTERS = ["A", "B", "C"];
 
 type Row = { delivered: number; pin: SelectedSite; catchment: LocationCatchment | null; id: string; color: string; letter: string };
@@ -31,7 +29,6 @@ export function ComparePinsPage() {
   const { data, params, mode, loading, error } = useData();
   const { site, pins, activateSite, unpinSite } = useSite();
   const [hoverId, setHoverId] = useState<string | null>(null);
-  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const isPellet = mode === "pellet";
 
   const rows = useMemo<Row[]>(() => {
@@ -65,7 +62,7 @@ export function ComparePinsPage() {
       {
         label: "Feedstock Availability",
         value: (c) => c.totalSurplusKtpa,
-        show: (v) => `${fmt(v, 0)} KTPA`,
+        show: (v) => withKtpa(v),
         better: "high",
       },
       {
@@ -74,18 +71,18 @@ export function ComparePinsPage() {
         show: (_v, c) => c.crops.filter((crop) => crop.ktpa > 0).slice(0, 3).map((crop) => feedLabel(crop.label)).join(", "),
         better: null,
       },
-      { label: "Delivered Feedstock Cost", value: (_c, r) => r.delivered || null, show: (v) => `₹ ${fmt(v, 0)}/MT`, better: "low" },
+      { label: "Delivered Feedstock Cost", value: (_c, r) => r.delivered || null, show: (v) => `${fmt(v, 0)} INR/ MT`, better: "low" },
       isPellet
         ? {
             label: "Industrial biomass",
             value: (c) => c.industrialKtpa,
-            show: (v) => `${fmt(v, 0)} KTPA`,
+            show: (v) => withKtpa(v),
             better: "high",
           }
         : {
             label: "CGD / GA Demand",
             value: (c) => c.demandTpd,
-            show: (v) => `${fmt(v, 1)} TPD`,
+            show: (v) => withKtpa(tpdToKtpa(v)),
             better: "high",
           },
       {
@@ -100,7 +97,7 @@ export function ComparePinsPage() {
             {
               label: "Pipeline Distance",
               value: (c: LocationCatchment) => c.pipelineKm,
-              show: (v: number) => `${fmt(v, 0)} km`,
+              show: (v: number) => `${fmt(v, 0)} Km`,
               better: "low" as const,
             },
           ]),
@@ -157,166 +154,96 @@ export function ComparePinsPage() {
   }));
   const focus = rows.flatMap((r) => catchmentBounds(r.pin.lat, r.pin.lon, r.pin.radiusKm));
   const focusKey = rows.map((r) => `${r.id}:${r.pin.radiusKm}`).join("|");
-  const boardWidth = rows.length >= 3 ? 600 : 500;
-  const mapInset = isDesktop ? { right: rows.length ? boardWidth + 12 : 0 } : {};
 
-  const board = rows.length ? (
-    <div
-      className={cn(
-        "flex flex-col overflow-hidden rounded-2xl",
-        glass,
-        isDesktop && "absolute bottom-3 right-3 top-3 z-20"
-      )}
-      style={isDesktop ? { width: boardWidth } : undefined}
-    >
-      <div className="flex shrink-0 items-center justify-between border-b border-line/70 px-3 py-2">
-        <Eyebrow>Compare Sites</Eyebrow>
-      </div>
-      <div className="scroller min-h-0 flex-1">
-        <table className="w-full table-fixed border-collapse text-xs">
-          <colgroup>
-            <col className="w-[92px] sm:w-[132px]" />
-            {rows.map((r) => (
-              <col key={r.id} />
-            ))}
-          </colgroup>
-          <thead className="sticky top-0 z-10 bg-card">
-            <tr className="border-b border-line/70 align-top">
-              <th scope="col" className="px-3 py-2 text-left">
-                <span className="sr-only">Metric</span>
-              </th>
-              {rows.map((r) => (
-                <th
-                  key={r.id}
-                  scope="col"
-                  onMouseEnter={() => setHoverId(r.id)}
-                  onMouseLeave={() => setHoverId(null)}
-                  className={cn("px-3 py-2 text-left font-normal transition", hoverId === r.id && "bg-mist/70")}
-                >
-                  <div className="flex items-start justify-between gap-1">
-                    <span
-                      className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white"
-                      style={{ background: r.color }}
-                      aria-hidden
-                    >
-                      {r.letter}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`Unpin ${r.pin.label}`}
-                      onClick={() => unpinSite(r.id)}
-                      className="grid h-6 w-6 place-items-center rounded-md text-muted hover:bg-white hover:text-navy"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <div className="mt-1.5 truncate text-sm font-semibold text-navy">{r.pin.label}</div>
-                  <div className="truncate text-[11px] text-muted">
-                    {r.pin.district}, {r.pin.state}
-                  </div>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {metrics.map((m) => {
-              const lead = leaders.get(m.label) || [];
-              return (
-                <tr key={m.label} className="border-b border-dashed border-line/70 last:border-b-0">
-                  <th scope="row" className="py-1.5 pl-3 pr-1 text-left font-normal text-muted sm:px-3">
-                    {m.label}
-                  </th>
+  return (
+    <div className="fit-page">
+      <PageHeading title="Compare Sites" />
+      {!rows.length ? (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Link to="/feedstock" className={cn(actionClass, "lg:ml-0")}>Feedstock & Location Intelligence</Link>
+          <Link to="/scoring" className={cn(actionClass, "lg:ml-0")}>Location Scoring</Link>
+        </div>
+      ) : (
+        <div className="fit-body grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <div className="fit-col overflow-hidden rounded-b-lg border border-line bg-[#f2f2f2]">
+            <div className="deck-bar bg-[#808080]">Map View</div>
+            <div className="fit-map relative h-[320px]">
+              <div className="absolute inset-0">
+                <PointsMap
+                  points={points}
+                  rings={rings}
+                  highlightId={hoverId}
+                  onHover={setHoverId}
+                  focus={focus.length ? focus : undefined}
+                  focusKey={focusKey}
+                  maxZoom={10}
+                />
+              </div>
+            </div>
+          </div>
+          <div className="scroller scroller-fixed">
+            <table className="w-full table-fixed border-separate border-spacing-0 text-xs">
+              <colgroup>
+                <col className="w-[96px] sm:w-[150px]" />
+                {rows.map((r) => <col key={r.id} />)}
+              </colgroup>
+              <thead className="sticky top-0 z-10 bg-[#00bca1] text-white">
+                <tr className="align-top">
+                  <th scope="col" className="border-r border-white"><span className="sr-only">Metric</span></th>
+                  {rows.map((r) => (
+                    <th key={r.id} scope="col" onMouseEnter={() => setHoverId(r.id)} onMouseLeave={() => setHoverId(null)} className="border-r border-white px-2 py-1.5 text-left font-normal">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white text-[11px] font-bold" style={{ background: r.color }} aria-hidden>{r.letter}</span>
+                        <button type="button" aria-label={`Unpin ${r.pin.label}`} onClick={() => unpinSite(r.id)} className="grid h-6 w-6 place-items-center rounded hover:bg-white/20">
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <div className="mt-1 truncate text-sm font-bold">{r.pin.label}</div>
+                      <div className="truncate text-[11px]">{r.pin.district}, {r.pin.state}</div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {metrics.map((m, index) => {
+                  const lead = leaders.get(m.label) || [];
+                  return (
+                    <tr key={m.label} className={index % 2 ? "bg-[#f2f2f2]" : "bg-[#d9d9d9]"}>
+                      <th scope="row" className="border-b border-r border-white px-2 py-1.5 text-left font-normal">{m.label}</th>
+                      {rows.map((r) => {
+                        const v = r.catchment ? m.value(r.catchment, r) : null;
+                        return (
+                          <td key={r.id} className={cn("border-b border-r border-white px-2 py-1.5 text-[#06466c]", hoverId === r.id && "bg-[#f0f6f3]")}>
+                            <span className={cn("inline-block rounded-lg", lead.includes(r.id) && "-mx-1.5 bg-invest-bg px-1.5 font-bold text-invest")}>
+                              {r.catchment && v != null && Number.isFinite(v) ? m.show(v, r.catchment) : "—"}
+                            </span>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot className="sticky bottom-0 bg-white">
+                <tr>
+                  <td />
                   {rows.map((r) => {
-                    const v = r.catchment ? m.value(r.catchment, r) : null;
-                    const best = lead.includes(r.id);
+                    const active = Boolean(site && siteId(site) === r.id);
                     return (
-                      <td
-                        key={r.id}
-                        className={cn("px-2 py-1.5 tabular text-navy transition sm:px-3", hoverId === r.id && "bg-mist/70")}
-                      >
-                        <span
-                          className={cn(
-                            "inline-block rounded-md",
-                            best && "-mx-1.5 bg-invest-bg px-1.5 font-semibold text-invest"
-                          )}
-                        >
-                          {r.catchment && v != null && Number.isFinite(v) ? m.show(v, r.catchment) : "—"}
-                        </span>
+                      <td key={r.id} className="px-1.5 py-2 text-center align-top">
+                        <button type="button" aria-pressed={active} onClick={() => activateSite(r.id)} className={cn("h-8 w-full rounded-md text-xs font-bold text-white", active ? "bg-[#004870]" : "bg-[#00a78e]")}>
+                          {active ? "Active" : "Select"}
+                        </button>
+                        <Link to={locationHref(r.pin)} className="mt-1.5 block text-[11px] font-bold text-[#008673] hover:underline">Feedstock & Location Intelligence</Link>
                       </td>
                     );
                   })}
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <div
-        className="grid shrink-0 gap-2 border-t border-line/70 px-3 py-2"
-        style={{ gridTemplateColumns: `${isDesktop ? 120 : 80}px repeat(${rows.length}, 1fr)` }}
-      >
-        <span className="self-center text-[11px] text-muted">
-        </span>
-        {rows.map((r) => {
-          const active = site && siteId(site) === r.id;
-          return (
-            <div key={r.id} className="flex flex-col gap-1.5">
-              <Button
-                variant={active ? "secondary" : "primary"}
-                className={cn("w-full rounded-full px-2 text-xs", !active && "bg-navy hover:bg-navy-2")}
-                aria-pressed={Boolean(active)}
-                onClick={() => activateSite(r.id)}
-              >
-                {active ? "Active" : "Select"}
-              </Button>
-              <Link to={locationHref(r.pin)} className="text-center text-[11px] font-semibold text-leaf hover:underline">
-                Feedstock & Location Intelligence
-              </Link>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  ) : null;
-
-  return (
-    <div className="space-y-4">
-      <MapStage className="-mx-4 -my-3 md:-mx-5 md:min-h-0 lg:-mx-5">
-        <div className="absolute inset-0">
-          <PointsMap
-            points={points}
-            rings={rings}
-            highlightId={hoverId}
-            onHover={setHoverId}
-            focus={focus.length ? focus : undefined}
-            focusKey={focusKey}
-            maxZoom={10}
-            inset={mapInset}
-          />
-        </div>
-        {isDesktop ? board : null}
-        {!rows.length ? (
-          <div className="absolute inset-0 z-20 grid place-items-center p-4">
-            <div className={cn("max-w-sm rounded-2xl p-5 text-center", glass)}>
-              <MapPinned className="mx-auto h-6 w-6 text-leaf" />
-              <h1 className="mt-2 font-display text-xl font-semibold text-navy">Compare Sites</h1>
-              <div className="mt-4 flex justify-center gap-2">
-                <Link to="/feedstock">
-                  <Button variant="primary" className="rounded-full bg-navy hover:bg-navy-2">
-                    Feedstock & Location Intelligence
-                  </Button>
-                </Link>
-                <Link to="/scoring">
-                  <Button variant="secondary" className="rounded-full">
-                    Location Scoring
-                  </Button>
-                </Link>
-              </div>
-            </div>
+              </tfoot>
+            </table>
           </div>
-        ) : null}
-      </MapStage>
-      {!isDesktop ? board : null}
+        </div>
+      )}
     </div>
   );
 }

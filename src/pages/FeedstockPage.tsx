@@ -16,6 +16,10 @@ import {
   plantStatus,
   km,
   qty,
+  CBG_DAYS,
+  PELLET_DAYS,
+  tpdToKtpa,
+  withKtpa,
   shortName,
   statusRank,
 } from "../lib/deskFormat";
@@ -154,9 +158,9 @@ export function FeedstockPage() {
   const cbgTpd = cbgShown.reduce((sum, plant) => sum + (plant.capacityTpd || 0), 0);
   const pelletOps = catchment?.pellets.filter((plant) => /operat|functional/i.test(plant.status || "")) ?? [];
   const pelletTpd = pelletOps.reduce((sum, plant) => sum + (plant.capacityTpd || 0), 0);
-  const biomassMt = catchment ? catchment.totalSurplusKtpa * 1000 : 0;
-  const demandMt =
-    cbgShown.reduce((sum, plant) => sum + plantFeedTpd(plant), 0) * 340 + pelletTpd * 300;
+  const biomassKtpa = catchment?.totalSurplusKtpa ?? 0;
+  const demandKtpa =
+    tpdToKtpa(cbgShown.reduce((sum, plant) => sum + plantFeedTpd(plant), 0), CBG_DAYS) + tpdToKtpa(pelletTpd, PELLET_DAYS);
   const selectedPipeline = pipelines.find((pipe) => pipe.name === (pipelineName || host?.pipelineName)) || null;
   const cngDemand = host ? (host.grossTpdCng || 0) * 0.03 : 0;
   const pngDemand = host ? (host.pngHh || 0) * 0.000335 * 0.03 : 0;
@@ -166,6 +170,7 @@ export function FeedstockPage() {
   return (
     <div className="fit-page">
       <PageHeading
+        navy
         title="Feedstock & Location Intelligence"
         subtitle="Assess Tehsil-level biomass supply, competition and demand"
       />
@@ -197,7 +202,7 @@ export function FeedstockPage() {
             ))}
           </select>
         </FilterField>
-        <FilterField label="Feedstock radius" className="min-w-[110px] max-w-[120px]">
+        <FilterField label="Feedstock radius" className="min-w-[130px] max-w-[130px]">
           <select className={selectClass} value={String(radiusKm)} onChange={(e) => setParam({ state, district, taluka: tehsil, radius: e.target.value })}>
             {RADII.map((km) => (
               <option key={km} value={km}>
@@ -207,7 +212,7 @@ export function FeedstockPage() {
           </select>
         </FilterField>
         {mode === "cbg" ? (
-        <FilterField label="Plant status" className="max-w-[250px] min-w-[200px]">
+        <FilterField label="Plant status" className="min-w-[150px] lg:max-w-[240px]">
           <select className={selectClass} value={includeConstruction ? "construction" : "operational"} onChange={(e) => setIncludeConstruction(e.target.value === "construction")}>
             <option value="operational">Operational</option>
             <option value="construction">Operational + under construction</option>
@@ -222,28 +227,28 @@ export function FeedstockPage() {
       {!catchment ? (
         null
       ) : (
-        <div className="fit-body grid gap-3 lg:grid-cols-[200px_minmax(0,1fr)]">
-          <div className="flex min-h-0 flex-col gap-2 p-[3px]">
-            <KpiCard tone={0} active={view === "biomass"} value={`${fmt(biomassMt, 0)} MT`} label="Available Biomass In Catchment" onClick={() => setView("biomass")} />
-            <KpiCard tone={1} active={view === "map"} value={`${fmt(demandMt, 0)} MT`} label="Aggregate Competitive Demand" onClick={() => setView("map")} />
+        <div className="fit-body grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+          <div className="scroller flex min-h-0 flex-col gap-3 p-1 pr-1.5">
+            <KpiCard tone={0} active={view === "biomass"} value={withKtpa(biomassKtpa)} label="Available Biomass In Catchment" onClick={() => setView("biomass")} />
+            <KpiCard tone={1} active={view === "map"} value={withKtpa(demandKtpa)} label="Aggregate Competitive Demand" onClick={() => setView("map")} />
             <KpiCard
               tone={2}
               active={view === "cbg"}
-              value={`${cbgShown.length} ${includeConstruction ? "plants" : "Ops."} | ${fmt(cbgTpd, 0)} TPD Capacity`}
+              value={`${cbgShown.length} ${includeConstruction ? "plants" : "Ops."} | ${withKtpa(tpdToKtpa(cbgTpd))} Capacity`}
               label="CBG Plants in Catchment"
               onClick={() => setView("cbg")}
             />
             <KpiCard
               tone={3}
               active={view === "sbf"}
-              value={`${pelletOps.length} Ops. | ${fmt(pelletTpd, 0)} TPD Capacity`}
+              value={`${pelletOps.length} Ops. | ${withKtpa(tpdToKtpa(pelletTpd, PELLET_DAYS))} Capacity`}
               label="Solid Biofuels Plants in Catchment"
               onClick={() => setView("sbf")}
             />
             <KpiCard
               tone={4}
               active={view === "gas"}
-              value={`${fmt(host?.cngStations ?? 0, 0)} CNG ROs | ${fmt(catchment.regionDemandTpd, 1)} TPD`}
+              value={`${fmt(host?.cngStations ?? 0, 0)} CNG ROs | ${withKtpa(tpdToKtpa(catchment.regionDemandTpd))}`}
               label="Natural Gas Demand in the region"
               onClick={() => setView("gas")}
             />
@@ -252,8 +257,8 @@ export function FeedstockPage() {
           <div className="fit-col">
             {view === "map" ? (
               <div className="fit-col flex-1">
-                <div className="mb-1.5 shrink-0 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7b8d97]">Geospatial catchment view</div>
-                <div className="fit-map h-[360px] overflow-hidden rounded-lg border border-line md:h-[480px]">
+                <div className="mb-1 shrink-0 text-xs font-bold uppercase text-[#595959]">Geospatial catchment view</div>
+                <div className="fit-map h-[360px] overflow-hidden md:h-[480px]">
                   <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">Loading map…</div>}>
                     <LocationMap
                       center={{ lat, lon, label: tehsil || district }}
@@ -262,7 +267,7 @@ export function FeedstockPage() {
                       pellets={[]}
                       closed={[]}
                       plants={[]}
-                      basemap="muted"
+                      basemap="streets"
                       simple
                     />
                   </Suspense>
@@ -272,7 +277,7 @@ export function FeedstockPage() {
 
             {view === "biomass" ? (
               <div className="fit-col flex-1">
-                <div className="mb-1.5 shrink-0 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7b8d97]">Available biomass in catchment</div>
+                <div className="mb-1 shrink-0 text-xs font-bold uppercase text-[#595959]">Available biomass in catchment (KTPA)</div>
                 <DataTable
                   filterable
                   numeric={[2, 3, 4, 5, 6, 7, 8, 9, 10]}
@@ -281,27 +286,27 @@ export function FeedstockPage() {
                     row.district || "—",
                     row.taluka || "—",
                     km(row.distanceKm),
-                    qty(row.totalSurplusT || 0, 0),
-                    qty(row.pressMudT, 0),
-                    qty(row.riceT || 0, 0),
-                    qty(row.sugarcaneT || 0, 0),
-                    qty(row.maizeT || 0, 0),
-                    qty(row.wheatT || 0, 0),
+                    qty((row.totalSurplusT || 0) / 1000),
+                    qty((row.pressMudT || 0) / 1000),
+                    qty((row.riceT || 0) / 1000),
+                    qty((row.sugarcaneT || 0) / 1000),
+                    qty((row.maizeT || 0) / 1000),
+                    qty((row.wheatT || 0) / 1000),
                     "—",
-                    qty(row.soybeanT || 0, 0),
+                    qty((row.soybeanT || 0) / 1000),
                   ])}
                   total={[
                     "Total",
                     "",
                     "",
-                    qty(catchment.totalSurplusKtpa * 1000, 0),
-                    qty(catchment.pressMudKtpa * 1000, 0),
-                    qty((catchment.crops.find((c) => c.id === "rice")?.ktpa || 0) * 1000, 0),
-                    qty(catchment.caneKtpa * 1000, 0),
-                    qty((catchment.crops.find((c) => c.id === "maize")?.ktpa || 0) * 1000, 0),
-                    qty((catchment.crops.find((c) => c.id === "wheat")?.ktpa || 0) * 1000, 0),
-                    qty(catchment.bagasseKtpa * 1000, 0),
-                    qty(catchment.soybeanKtpa * 1000, 0),
+                    qty(catchment.totalSurplusKtpa),
+                    qty(catchment.pressMudKtpa),
+                    qty((catchment.crops.find((c) => c.id === "rice")?.ktpa || 0)),
+                    qty(catchment.caneKtpa),
+                    qty((catchment.crops.find((c) => c.id === "maize")?.ktpa || 0)),
+                    qty((catchment.crops.find((c) => c.id === "wheat")?.ktpa || 0)),
+                    qty(catchment.bagasseKtpa),
+                    qty(catchment.soybeanKtpa),
                   ]}
                 />
               </div>
@@ -309,78 +314,78 @@ export function FeedstockPage() {
 
             {view === "cbg" ? (
               <div className="fit-col flex-1">
-                <div className="mb-1.5 shrink-0 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7b8d97]">CBG plants in catchment</div>
+                <div className="mb-1 shrink-0 text-xs font-bold uppercase text-[#595959]">CBG plants in catchment</div>
                 <DataTable
                   filterable
                   numeric={[2, 3]}
-                  headers={["District", "Tehsil", "Km", "Plant TPD", "Status", "Owner", "Owner Group"]}
+                  headers={["District", "Tehsil", "Km", "Plant KTPA", "Status", "Owner", "Owner Group"]}
                   rows={plantRows.map((plant) => [
                     shortName(plant.district),
                     plant.block ? shortName(plant.block) : "—",
                     km(plant.distanceKm),
-                    qty(plant.capacityTpd, 1),
+                    qty(tpdToKtpa(plant.capacityTpd)),
                     plantStatus(plant.status),
                     shortName(plant.plantName),
                     ownerName(plant.plantName, plant.entityName) === shortName(plant.plantName) ? "—" : ownerName(plant.plantName, plant.entityName),
                   ])}
-                  total={["Total", "", "", qty(cbgTpd, 1), "", "", ""]}
+                  total={["Total", "", "", qty(tpdToKtpa(cbgTpd)), "", "", ""]}
                 />
               </div>
             ) : null}
 
             {view === "sbf" ? (
               <div className="fit-col flex-1">
-                <div className="mb-1.5 shrink-0 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7b8d97]">Solid biofuel plants in catchment</div>
+                <div className="mb-1 shrink-0 text-xs font-bold uppercase text-[#595959]">Solid biofuel plants in catchment</div>
                 <DataTable
                   filterable
                   numeric={[2, 3]}
-                  headers={["District", "Tehsil", "Km", "Plant TPD", "Status", "Owner", "Owner Group"]}
+                  headers={["District", "Tehsil", "Km", "Plant KTPA", "Status", "Owner", "Owner Group"]}
                   rows={catchment.pellets.map((plant) => [
                     plant.district || "—",
                     plant.taluka || "—",
                     km(plant.distanceKm),
-                    qty(plant.capacityTpd, 1),
+                    qty(tpdToKtpa(plant.capacityTpd, PELLET_DAYS)),
                     plantStatus(plant.status) === "Other" ? shortName(plant.status) : plantStatus(plant.status),
                     shortName(plant.company),
                     shortName(plant.products),
                   ])}
-                  total={["Total", "", "", qty(pelletTpd, 1), "", "", ""]}
+                  total={["Total", "", "", qty(tpdToKtpa(pelletTpd, PELLET_DAYS)), "", "", ""]}
                 />
               </div>
             ) : null}
 
             {view === "gas" ? (
-              <div className="scroller rounded-lg border border-line bg-white p-3">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7b8d97]">Natural gas demand in the region</div>
+              <div className="scroller">
+                <div className="text-xs font-bold uppercase text-[#595959]">Natural gas demand in the region</div>
                 <dl className="mt-2 grid gap-2 sm:grid-cols-2">
-                  <div className="rounded-md bg-[#f7fafb] px-3 py-2">
+                  <div className="rounded-md border border-line bg-[#f2f2f2] px-3 py-2">
                     <dt className="text-xs text-muted">District CBG Demand</dt>
-                    <dd className="text-base font-semibold text-navy">{fmt(catchment.demandTpd, 1)} TPD</dd>
+                    <dd className="text-base font-bold text-navy">{withKtpa(tpdToKtpa(catchment.demandTpd))}</dd>
                   </div>
-                  <div className="rounded-md bg-[#f7fafb] px-3 py-2">
+                  <div className="rounded-md border border-line bg-[#f2f2f2] px-3 py-2">
                     <dt className="text-xs text-muted">Catchment CBG Demand</dt>
-                    <dd className="text-base font-semibold text-navy">{fmt(catchment.regionDemandTpd, 1)} TPD</dd>
+                    <dd className="text-base font-bold text-navy">{withKtpa(tpdToKtpa(catchment.regionDemandTpd))}</dd>
                   </div>
-                  <div className="rounded-md bg-[#f7fafb] px-3 py-2">
+                  <div className="rounded-md border border-line bg-[#f2f2f2] px-3 py-2">
                     <dt className="text-xs text-muted">CNG (3%)</dt>
-                    <dd className="text-base font-semibold text-navy">{fmt(cngDemand, 1)} TPD</dd>
+                    <dd className="text-base font-bold text-navy">{withKtpa(tpdToKtpa(cngDemand))}</dd>
                   </div>
-                  <div className="rounded-md bg-[#f7fafb] px-3 py-2">
+                  <div className="rounded-md border border-line bg-[#f2f2f2] px-3 py-2">
                     <dt className="text-xs text-muted">PNG (3%)</dt>
-                    <dd className="text-base font-semibold text-navy">{fmt(pngDemand, 1)} TPD</dd>
+                    <dd className="text-base font-bold text-navy">{withKtpa(tpdToKtpa(pngDemand))}</dd>
                   </div>
-                  <div className="rounded-md bg-[#f7fafb] px-3 py-2">
+                  <div className="rounded-md border border-line bg-[#f2f2f2] px-3 py-2">
                     <dt className="text-xs text-muted">CNG ROs</dt>
-                    <dd className="text-base font-semibold text-navy">{fmt(host?.cngStations ?? 0, 0)}</dd>
+                    <dd className="text-base font-bold text-navy">{fmt(host?.cngStations ?? 0, 0)}</dd>
                   </div>
-                  <div className="rounded-md bg-[#f7fafb] px-3 py-2">
+                  <div className="rounded-md border border-line bg-[#f2f2f2] px-3 py-2">
                     <dt className="text-xs text-muted">Pipeline Distance</dt>
-                    <dd className="text-base font-semibold text-navy">{catchment.pipelineKm == null ? "—" : `${fmt(catchment.pipelineKm, 0)} km`}</dd>
+                    <dd className="text-base font-bold text-navy">{catchment.pipelineKm == null ? "—" : `${fmt(catchment.pipelineKm, 0)} Km`}</dd>
                   </div>
                 </dl>
-                <label className="mt-3 block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7b8d97]">
+                <label className="mt-3 block deck-label">
                   Pipeline
-                  <select className={`${selectClass} mt-1`} value={pipelineName || host?.pipelineName || ""} onChange={(e) => setPipelineName(e.target.value)}>
+                  <select className={`${selectClass} mt-1 font-normal normal-case tracking-normal`} value={pipelineName || host?.pipelineName || ""} onChange={(e) => setPipelineName(e.target.value)}>
                     <option value="">Select Pipeline</option>
                     {pipelines.map((pipe) => (
                       <option key={`${pipe.entity}-${pipe.name}`} value={pipe.name || ""}>
@@ -390,7 +395,7 @@ export function FeedstockPage() {
                   </select>
                 </label>
                 {selectedPipeline ? (
-                  <div className="mt-3 rounded-md bg-[#e7f6f3] px-3 py-2 text-sm text-navy">
+                  <div className="mt-3 rounded-md bg-[#f0f6f3] px-3 py-2 text-sm text-navy">
                     <div className="font-semibold">{selectedPipeline.name}</div>
                     <div className="text-xs text-muted">
                       {selectedPipeline.entity || "—"} · {selectedPipeline.status || "—"} · {selectedPipeline.operatingKm == null ? "—" : `${fmt(selectedPipeline.operatingKm, 0)} km operating`}
