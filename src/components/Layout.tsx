@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import { useData } from "../lib/DataContext";
 import { siteId, useSite } from "../lib/SiteContext";
@@ -13,11 +14,11 @@ export function Layout() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-white text-ink">
-      <header className="no-print flex h-[68px] shrink-0 items-center justify-between border-b border-[#e6ecef] bg-white px-5">
+      <header className="no-print flex h-[48px] shrink-0 items-center justify-between border-b border-[#e6ecef] bg-white px-4">
         <Link to="/" className="flex items-center gap-3">
-          <span className="h-8 w-[7px] rounded-sm bg-[#7ac943]" aria-hidden />
-          <span className="text-[22px] font-semibold tracking-tight text-[#004870]">Cienergy</span>
-          <span className="hidden text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7b8d97] sm:inline">
+          <span className="h-6 w-[5px] rounded-sm bg-[#7ac943]" aria-hidden />
+          <span className="text-lg font-semibold tracking-tight text-[#004870]">Cienergy</span>
+          <span className="hidden text-[10px] font-semibold uppercase tracking-[0.18em] text-[#7b8d97] sm:inline">
             Bioenergy Intelligence
           </span>
         </Link>
@@ -43,7 +44,7 @@ export function Layout() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="no-print hidden h-full w-[228px] shrink-0 flex-col bg-[#004870] px-3 py-4 text-white md:flex">
+        <aside className="no-print hidden h-full w-[200px] shrink-0 flex-col bg-[#004870] px-2 py-3 text-white md:flex">
           <nav className="flex flex-1 flex-col gap-1">
             {PLATFORM_MODULES.map((mod) => {
               const selected = active?.id === mod.id;
@@ -54,7 +55,7 @@ export function Layout() {
                   end={mod.to === "/"}
                   onMouseEnter={() => mod.to !== "/" && ensureDataset()}
                   className={cn(
-                    "relative rounded-lg px-3 py-2.5 text-[13px] leading-snug text-white/85 transition hover:bg-white/10",
+                    "relative rounded-lg px-3 py-2 text-xs leading-snug text-white/85 transition hover:bg-white/10",
                     selected && "bg-[#0b6c76] font-semibold text-white"
                   )}
                 >
@@ -105,7 +106,7 @@ export function Layout() {
               </NavLink>
             ))}
           </nav>
-          <main className="min-h-0 min-w-0 flex-1 overflow-auto px-4 py-5 md:px-7">
+          <main style={{ "--desk-header": "48px" } as CSSProperties} className="min-h-0 min-w-0 flex-1 overflow-auto px-4 py-3 md:px-5">
             <ErrorBoundary label="This page hit a problem" resetKey={pathname}>
               <Outlet />
             </ErrorBoundary>

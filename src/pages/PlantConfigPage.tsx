@@ -106,7 +106,7 @@ export function PlantConfigPage() {
   const demandBand = (catchment?.demandTpd || 0) >= 10 ? "High" : (catchment?.demandTpd || 0) >= 3 ? "Med" : "Low";
 
   return (
-    <div>
+    <div className="fit-page">
       <PageHeading title="Plant Configuration" subtitle="Select process configurations against feedstock and operating conditions" />
       <FilterBar>
         <FilterField label="State">
@@ -126,7 +126,7 @@ export function PlantConfigPage() {
             {tehsils.map((row) => <option key={row.taluka}>{row.taluka}</option>)}
           </select>
         </FilterField>
-        <FilterField label="Feedstock radius" className="max-w-[140px]">
+        <FilterField label="Feedstock radius" className="min-w-[110px] max-w-[120px]">
           <select className={selectClass} value={String(radiusKm)} onChange={(e) => (site ? setRadius(Number(e.target.value)) : setDraftRadius(Number(e.target.value)))}>
             {RADII.map((km) => <option key={km} value={km}>{km} Km</option>)}
           </select>
@@ -139,70 +139,71 @@ export function PlantConfigPage() {
       {!site || !catchment || !chosenDistrict ? (
         null
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(260px,0.85fr)_minmax(0,1.15fr)]">
-          <section className="rounded-lg border border-line bg-[#f7f9fa] p-4">
-            <div className="mb-3 bg-[#5d6b73] px-3 py-2 text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
+        <div className="fit-body grid gap-3 lg:grid-cols-[minmax(260px,0.85fr)_minmax(0,1.15fr)]">
+          <section className="scroller rounded-lg border border-line bg-[#f7f9fa] p-3">
+            <div className="mb-2 bg-[#5d6b73] px-2.5 py-1.5 text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
               Feedstock & location intelligence
             </div>
-            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Net available feedstocks</div>
-            <div className="mt-2 space-y-2">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">Net available feedstocks</div>
+            <div className="mt-1.5 space-y-1.5">
               {topFeeds.map((row) => {
                 const season = harvestWindow(row.id, site.state);
                 return (
                   <div key={row.id} className="grid grid-cols-[1.1fr_0.8fr_0.8fr] gap-2">
-                    <div className="rounded-md bg-[#00a78e] px-3 py-2 text-sm font-semibold text-white">{feedLabel(row.label)}</div>
-                    <div className="rounded-md border border-line bg-white px-2 py-2 text-center text-xs font-semibold text-navy">{fmt(row.availableKtpa * 1000, 0)} MT</div>
-                    <div className="rounded-md border border-line bg-white px-2 py-2 text-center text-xs text-navy">{season.window}</div>
+                    <div className="rounded-md bg-[#00a78e] px-2.5 py-1.5 text-xs font-semibold text-white">{feedLabel(row.label)}</div>
+                    <div className="rounded-md border border-line bg-white px-2 py-1.5 text-center text-xs font-semibold text-navy">{fmt(row.availableKtpa * 1000, 0)} MT</div>
+                    <div className="rounded-md border border-line bg-white px-2 py-1.5 text-center text-xs text-navy">{season.window}</div>
                   </div>
                 );
               })}
             </div>
-            <div className="mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Energy crop suitability</div>
-            <div className="mt-2 flex gap-2">
-              <div className="rounded-md bg-[#00a78e] px-3 py-2 text-sm font-semibold text-white">Napier Grass</div>
-              <div className="rounded-md border border-line bg-white px-3 py-2 text-sm font-semibold text-navy">
+            <div className="mt-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">Energy crop suitability</div>
+            <div className="mt-1.5 flex gap-2">
+              <div className="rounded-md bg-[#00a78e] px-2.5 py-1.5 text-xs font-semibold text-white">Napier Grass</div>
+              <div className="rounded-md border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-navy">
                 {district?.energyCropSuitability || ((catchment.napierKtpa || 0) > 0 ? "High" : "—")}
               </div>
             </div>
-            <div className="mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Product demand</div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <div className="rounded-md bg-[#00a78e] px-3 py-2 text-sm font-semibold text-white">CNG</div>
-              <div className="rounded-md border border-line bg-white px-3 py-2 text-sm font-semibold text-navy">{demandBand}</div>
-              <div className="rounded-md border border-line bg-white px-3 py-2 text-sm font-semibold text-navy">{fmt(catchment.demandTpd, 1)} TPD</div>
+            <div className="mt-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">Product demand</div>
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              <div className="rounded-md bg-[#00a78e] px-2.5 py-1.5 text-xs font-semibold text-white">CNG</div>
+              <div className="rounded-md border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-navy">{demandBand}</div>
+              <div className="rounded-md border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-navy">{fmt(catchment.demandTpd, 1)} TPD</div>
             </div>
           </section>
 
-          <section className="rounded-lg border border-line bg-white p-4">
-            <div className="mb-3 flex flex-wrap">
+          <section className="fit-col rounded-lg border border-line bg-white p-3">
+            <div className="mb-2 flex shrink-0 flex-wrap">
               {STEPS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setStep(item.id)}
-                  className={cn("flex-1 px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.08em]", step === item.id ? "bg-[#004870] text-white" : "bg-[#eef2f4] text-[#5d6b73]")}
+                  className={cn("flex-1 px-2 py-1.5 text-[10px] font-semibold uppercase tracking-[0.08em]", step === item.id ? "bg-[#004870] text-white" : "bg-[#eef2f4] text-[#5d6b73]")}
                 >
                   {item.label}
                 </button>
               ))}
             </div>
 
+            <div className="scroller flex-1">
             {step === "feed" ? (
               <div>
-                <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Select plant size</div>
-                <div className="mb-4 flex flex-wrap items-end gap-2">
-                  <div className="rounded-md bg-[#004870] px-3 py-2 text-sm font-semibold text-white">{product === "cbg" ? "CBG Plant" : "Pellet Plant"}</div>
+                <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">Select plant size</div>
+                <div className="mb-2 flex flex-wrap items-end gap-2">
+                  <div className="rounded-md bg-[#004870] px-2.5 py-1.5 text-xs font-semibold text-white">{product === "cbg" ? "CBG Plant" : "Pellet Plant"}</div>
                   <label className="text-xs text-muted">
                     TPD
-                    <select className={selectClass + " mt-1 w-24"} value={String(target)} onChange={(e) => setTarget(Number(e.target.value))}>
+                    <select className={cn(selectClass, "mt-0.5 block w-24")} value={String(target)} onChange={(e) => setTarget(Number(e.target.value))}>
                       {SIZES.map((size) => (
                         <option key={size} value={size}>{size}</option>
                       ))}
                     </select>
                   </label>
                 </div>
-                <div className="space-y-3">
+                <div className="space-y-2">
                   {[0, 1, 2].map((index) => (
-                    <div key={index} className="grid grid-cols-[1.4fr_0.6fr_0.8fr_0.7fr] items-end gap-2">
+                    <div key={index} className="grid grid-cols-[1.4fr_0.6fr_0.8fr_0.7fr] items-end gap-x-2 gap-y-0.5">
                       <div className="text-[10px] font-semibold text-muted">Feedstock {index + 1}</div>
                       <div className="text-center text-[10px] font-semibold text-muted">% O/p</div>
                       <div className="text-center text-[10px] font-semibold text-muted">{index === 0 ? "Landed Price INR/ MT" : ""}</div>
@@ -234,10 +235,10 @@ export function PlantConfigPage() {
                         }}
                         aria-label={`Share ${index + 1}`}
                       />
-                      <div className="flex h-10 items-center justify-center rounded-md bg-[#8fd14f] px-3 text-sm font-semibold text-[#123044]">
+                      <div className="flex h-8 items-center justify-center rounded-md bg-[#8fd14f] px-2.5 text-xs font-semibold text-[#123044]">
                         {feeds[index] ? fmt(priceFor(stateCode, feeds[index], inventory.pelletPrices), 0) : "—"}
                       </div>
-                      <div className="flex h-10 items-center justify-center rounded-md bg-[#8fd14f] px-3 text-sm font-semibold text-[#123044]">
+                      <div className="flex h-8 items-center justify-center rounded-md bg-[#8fd14f] px-2.5 text-xs font-semibold text-[#123044]">
                         {feeds[index] ? `${fmt((FEED_BY_ID[feeds[index]]?.moisture || 0) * 100, 0)}%` : "—"}
                       </div>
                     </div>
@@ -247,7 +248,7 @@ export function PlantConfigPage() {
             ) : null}
 
             {step === "plant" ? (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <ConfigRow label="Pre-treatment" value={pretreat} options={["Shredder + Hammer", "Shredder", "Extruder"]} onChange={setPretreat} extras={[
                   ["Shredder OEM", shredder, ["Primov"], setShredder],
                   ["Hammer OEM", hammer, ["Hi-Tech"], setHammer],
@@ -270,13 +271,13 @@ export function PlantConfigPage() {
             ) : null}
 
             {step === "product" ? (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <div>
-                <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">CBG Pipeline</div>
+                <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">CBG Pipeline</div>
                 <div className="grid gap-2 sm:grid-cols-3">
-                  <div className="rounded-md bg-[#00a78e] px-3 py-2 text-sm font-semibold text-white">{catchment.pipelineOk ? "Available in Vicinity" : "—"}</div>
-                  <div className="rounded-md border border-line px-3 py-2 text-sm text-navy">Distance from Plant</div>
-                  <div className="rounded-md bg-[#8fd14f] px-3 py-2 text-center text-sm font-semibold text-[#123044]">
+                  <div className="rounded-md bg-[#00a78e] px-2.5 py-1.5 text-xs font-semibold text-white">{catchment.pipelineOk ? "Available in Vicinity" : "—"}</div>
+                  <div className="rounded-md border border-line px-2.5 py-1.5 text-xs text-navy">Distance from Plant</div>
+                  <div className="rounded-md bg-[#8fd14f] px-2.5 py-1.5 text-center text-xs font-semibold text-[#123044]">
                     {catchment.pipelineKm == null ? "—" : `${fmt(catchment.pipelineKm, 0)} Km`}
                   </div>
                 </div>
@@ -295,7 +296,7 @@ export function PlantConfigPage() {
                 ]} />
               </div>
             ) : null}
-
+            </div>
           </section>
         </div>
       )}
@@ -318,20 +319,20 @@ function ConfigRow({
 }) {
   return (
     <div>
-      <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{label}</div>
-      <div className="flex flex-wrap gap-2">
-        <select className="h-10 max-w-[240px] rounded-md border border-[#004870] bg-[#004870] px-3 text-sm font-semibold text-white" value={value} onChange={(e) => onChange(e.target.value)}>
+      <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">{label}</div>
+      <div className="flex flex-wrap items-end gap-2">
+        <select className="h-8 max-w-[240px] rounded-md border border-[#004870] bg-[#004870] px-2.5 text-xs font-semibold text-white" value={value} onChange={(e) => onChange(e.target.value)}>
           {options.map((option) => <option key={option}>{option}</option>)}
         </select>
         {extras.map(([name, current, choices, set]) => (
           <label key={name} className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
             {name}
             {choices.length ? (
-              <select className="mt-1 h-10 rounded-md border border-[#8fd14f] bg-[#8fd14f] px-3 text-sm font-semibold text-[#123044]" value={current} onChange={(e) => set(e.target.value)}>
+              <select className="mt-0.5 block h-8 rounded-md border border-[#8fd14f] bg-[#8fd14f] px-2.5 text-xs font-semibold text-[#123044]" value={current} onChange={(e) => set(e.target.value)}>
                 {choices.map((choice) => <option key={choice}>{choice}</option>)}
               </select>
             ) : (
-              <div className="mt-1 flex h-10 items-center rounded-md bg-[#8fd14f] px-3 text-sm font-semibold text-[#123044]">{current}</div>
+              <div className="mt-0.5 flex h-8 items-center rounded-md bg-[#8fd14f] px-2.5 text-xs font-semibold text-[#123044]">{current}</div>
             )}
           </label>
         ))}

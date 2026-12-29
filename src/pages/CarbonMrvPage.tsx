@@ -35,7 +35,7 @@ export function CarbonMrvPage() {
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
 
   return (
-    <div>
+    <div className="fit-page">
       <PageHeading title="Carbon & MRV" />
       <FilterBar>
         <FilterField label="Tehsil">
@@ -52,30 +52,30 @@ export function CarbonMrvPage() {
       {!result ? (
         null
       ) : (
-        <div className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-4">
+        <div className="fit-col flex-1 gap-2">
+          <div className="grid shrink-0 gap-2 md:grid-cols-4">
             {[
               ["Baseline", `${fmt(result.baselineT, 0)} tCO2e`],
               ["Project emissions", `${fmt(result.projectT, 0)} tCO2e`],
               ["Net reduction", `${fmt(result.netT, 0)} tCO2e`],
               ["Issuable credits", `${fmt(result.issuable, 0)} t`],
             ].map(([label, value], index) => (
-              <div key={label} className="rounded-lg px-4 py-3 text-white" style={{ background: ["#02594c", "#0b7d6c", "#00a38c", "#00a78e"][index] }}>
-                <div className="text-lg font-semibold">{value}</div>
+              <div key={label} className="rounded-lg px-3 py-2 text-white" style={{ background: ["#02594c", "#0b7d6c", "#00a38c", "#00a78e"][index] }}>
+                <div className="text-base font-semibold">{value}</div>
                 <div className="text-xs text-white/85">{label}</div>
               </div>
             ))}
           </div>
-          <div className="rounded-lg border border-line bg-white p-4">
-            <div className="text-sm font-semibold text-navy">Credit value</div>
-            <p className="mt-1 text-sm text-muted">
+          <div className="shrink-0 rounded-lg border border-line bg-white px-3 py-2">
+            <div className="text-xs font-semibold text-navy">Credit value</div>
+            <p className="mt-1 text-xs text-muted">
               ₹ {fmt(result.revenueInr, 0)} at ₹ {fmt(result.priceInr, 0)} per credit, before the handling loss. After loss: ₹ {fmt(result.revenueAfterLossInr, 0)}.
             </p>
           </div>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <section className="rounded-lg border border-line bg-white p-4">
-              <h2 className="text-sm font-semibold text-navy">Baseline</h2>
-              <ul className="mt-2 space-y-2 text-sm">
+          <div className="fit-body grid gap-2 lg:grid-cols-2">
+            <section className="scroller rounded-lg border border-line bg-white p-3">
+              <h2 className="text-xs font-semibold text-navy">Baseline</h2>
+              <ul className="mt-1.5 space-y-1.5 text-xs">
                 {result.baselineLines.map((line) => (
                   <li key={line.label} className="flex justify-between gap-3">
                     <span>{line.label}</span>
@@ -84,9 +84,9 @@ export function CarbonMrvPage() {
                 ))}
               </ul>
             </section>
-            <section className="rounded-lg border border-line bg-white p-4">
-              <h2 className="text-sm font-semibold text-navy">Project</h2>
-              <ul className="mt-2 space-y-2 text-sm">
+            <section className="scroller rounded-lg border border-line bg-white p-3">
+              <h2 className="text-xs font-semibold text-navy">Project</h2>
+              <ul className="mt-1.5 space-y-1.5 text-xs">
                 {result.projectLines.map((line) => (
                   <li key={line.label} className="flex justify-between gap-3">
                     <span>{line.label}</span>

@@ -169,11 +169,11 @@ export function ComparePinsPage() {
       )}
       style={isDesktop ? { width: boardWidth } : undefined}
     >
-      <div className="flex shrink-0 items-center justify-between border-b border-line/70 px-4 py-3">
+      <div className="flex shrink-0 items-center justify-between border-b border-line/70 px-3 py-2">
         <Eyebrow>Compare Sites</Eyebrow>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full table-fixed border-collapse text-[12.5px]">
+      <div className="scroller min-h-0 flex-1">
+        <table className="w-full table-fixed border-collapse text-xs">
           <colgroup>
             <col className="w-[92px] sm:w-[132px]" />
             {rows.map((r) => (
@@ -182,7 +182,7 @@ export function ComparePinsPage() {
           </colgroup>
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="border-b border-line/70 align-top">
-              <th scope="col" className="px-3 py-3 text-left">
+              <th scope="col" className="px-3 py-2 text-left">
                 <span className="sr-only">Metric</span>
               </th>
               {rows.map((r) => (
@@ -191,7 +191,7 @@ export function ComparePinsPage() {
                   scope="col"
                   onMouseEnter={() => setHoverId(r.id)}
                   onMouseLeave={() => setHoverId(null)}
-                  className={cn("px-3 py-3 text-left font-normal transition", hoverId === r.id && "bg-mist/70")}
+                  className={cn("px-3 py-2 text-left font-normal transition", hoverId === r.id && "bg-mist/70")}
                 >
                   <div className="flex items-start justify-between gap-1">
                     <span
@@ -223,7 +223,7 @@ export function ComparePinsPage() {
               const lead = leaders.get(m.label) || [];
               return (
                 <tr key={m.label} className="border-b border-dashed border-line/70 last:border-b-0">
-                  <th scope="row" className="py-2 pl-3 pr-1 text-left font-normal text-muted sm:px-3">
+                  <th scope="row" className="py-1.5 pl-3 pr-1 text-left font-normal text-muted sm:px-3">
                     {m.label}
                   </th>
                   {rows.map((r) => {
@@ -232,7 +232,7 @@ export function ComparePinsPage() {
                     return (
                       <td
                         key={r.id}
-                        className={cn("px-2 py-2 tabular text-navy transition sm:px-3", hoverId === r.id && "bg-mist/70")}
+                        className={cn("px-2 py-1.5 tabular text-navy transition sm:px-3", hoverId === r.id && "bg-mist/70")}
                       >
                         <span
                           className={cn(
@@ -252,7 +252,7 @@ export function ComparePinsPage() {
         </table>
       </div>
       <div
-        className="grid shrink-0 gap-2 border-t border-line/70 px-3 py-3"
+        className="grid shrink-0 gap-2 border-t border-line/70 px-3 py-2"
         style={{ gridTemplateColumns: `${isDesktop ? 120 : 80}px repeat(${rows.length}, 1fr)` }}
       >
         <span className="self-center text-[11px] text-muted">
@@ -281,7 +281,7 @@ export function ComparePinsPage() {
 
   return (
     <div className="space-y-4">
-      <MapStage>
+      <MapStage className="-mx-4 -my-3 md:-mx-5 md:min-h-0 lg:-mx-5">
         <div className="absolute inset-0">
           <PointsMap
             points={points}

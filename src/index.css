@@ -66,3 +66,57 @@
     background: white;
   }
 }
+
+/* Desktop pages fill the viewport; only the panels inside them scroll. */
+@layer components {
+  .fit-page {
+    display: flex;
+    flex-direction: column;
+  }
+  .fit-body,
+  .fit-col {
+    min-width: 0;
+  }
+  .fit-col {
+    display: flex;
+    flex-direction: column;
+  }
+  .scroller {
+    overflow: auto;
+    max-height: 60dvh;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #8fa3ae #eef2f4;
+  }
+  .scroller-fixed {
+    overflow-y: scroll;
+    height: 60dvh;
+    scrollbar-gutter: stable;
+  }
+  @media (min-width: 1024px) and (min-height: 560px) {
+    .fit-page {
+      height: 100%;
+    }
+    .fit-body {
+      flex: 1 1 0;
+      min-height: 0;
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .fit-col,
+    .fit-map {
+      min-height: 0;
+    }
+    .fit-map {
+      flex: 1 1 0;
+      height: auto;
+    }
+    .scroller {
+      max-height: none;
+      min-height: 0;
+    }
+    .scroller-fixed {
+      flex: 1 1 0;
+      height: auto;
+    }
+  }
+}

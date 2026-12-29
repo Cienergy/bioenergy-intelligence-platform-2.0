@@ -102,7 +102,7 @@ export function ScoringPage() {
   const activeId = site ? siteId(site) : "";
 
   return (
-    <div>
+    <div className="fit-page">
       <PageHeading
         title="Location Scoring for Plant Suitability"
         subtitle="Balance feedstock availability, delivered cost, biofuel offtake and infrastructure access"
@@ -116,7 +116,7 @@ export function ScoringPage() {
             ))}
           </select>
         </FilterField>
-        <FilterField label="Ranking priority" className="min-w-[220px]">
+        <FilterField label="Ranking priority" className="min-w-[200px]">
           <select className={selectClass} value={priority} onChange={(e) => setPriority(e.target.value)}>
             <option value="score">Overall Feasibility Score</option>
             <option value="feedstock">Feedstock Availability</option>
@@ -124,7 +124,7 @@ export function ScoringPage() {
             <option value="pipeline">Pipeline Injection Optionality</option>
           </select>
         </FilterField>
-        <FilterField label="Feed radius" className="max-w-[140px]">
+        <FilterField label="Feed radius" className="min-w-[110px] max-w-[120px]">
           <select className={selectClass} value={String(radiusKm)} onChange={(e) => setRadiusKm(Number(e.target.value))}>
             {RADII.map((km) => (
               <option key={km} value={km}>
@@ -133,13 +133,13 @@ export function ScoringPage() {
             ))}
           </select>
         </FilterField>
-        <FilterField label="View" className="max-w-[150px]">
+        <FilterField label="View" className="min-w-[110px] max-w-[130px]">
           <select className={selectClass} value={view} onChange={(e) => setView(e.target.value as "list" | "map")}>
             <option value="list">List View</option>
             <option value="map">Map View</option>
           </select>
         </FilterField>
-        <Link to="/compare" className="inline-flex h-10 items-center rounded-md bg-[#00a78e] px-4 text-sm font-semibold text-white">
+        <Link to="/compare" className="inline-flex h-8 items-center rounded-md bg-[#00a78e] px-4 text-xs font-semibold text-white">
           Compare Sites
         </Link>
       </FilterBar>
@@ -168,45 +168,45 @@ export function ScoringPage() {
           Loading…
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">
-          <div className="overflow-hidden rounded-lg border border-line bg-white">
-            <div className="bg-[#5d6b73] px-4 py-2 text-center text-xs font-semibold uppercase tracking-[0.14em] text-white">
+        <div className="fit-body grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,0.7fr)]">
+          <div className="fit-col overflow-hidden rounded-lg border border-line bg-white">
+            <div className="shrink-0 bg-[#5d6b73] px-3 py-1.5 text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
               Location ranking – {view === "list" ? "list view" : state}
             </div>
             {view === "map" ? (
-              <div className="h-[360px] md:h-[480px]">
+              <div className="fit-map h-[360px] md:h-[480px]">
                 <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">Loading map…</div>}>
                   <ScanMap suggestions={rows} selectedId={selected?.id ?? null} radiusKm={radiusKm} onSelect={setSelectedId} />
                 </Suspense>
               </div>
             ) : (
-              <div className="max-h-[520px] overflow-auto p-3">
+              <div className="scroller scroller-fixed p-2">
                 {rows.map((row) => (
                   <button
                     key={row.id}
                     type="button"
                     onClick={() => setSelectedId(row.id)}
-                    className={cn("mb-2 flex w-full items-center gap-3 rounded-md px-2 py-2 text-left", selected?.id === row.id && "bg-[#e7f6f3]")}
+                    className={cn("mb-0.5 flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left", selected?.id === row.id && "bg-[#e7f6f3]")}
                   >
-                    <span className="min-w-0 flex-1 text-sm font-medium text-navy">
+                    <span className="min-w-0 flex-1 text-xs font-medium text-navy">
                       <span className="block truncate">{row.taluka.taluka}, {row.district?.stateCode || row.taluka.state}</span>
                     </span>
-                    <span className="hidden h-3 w-28 shrink-0 overflow-hidden rounded-full bg-[#e6ecef] sm:block sm:w-40 md:flex-1">
+                    <span className="hidden h-2 w-28 shrink-0 overflow-hidden rounded-full bg-[#e6ecef] sm:block sm:w-40 md:flex-1">
                       <span className="block h-full rounded-full bg-[#00a78e]" style={{ width: `${Math.max(4, row.rankScore)}%` }} />
                     </span>
-                    <span className="w-16 text-right text-sm font-semibold tabular-nums text-navy">{row.rankScore}/100</span>
+                    <span className="w-14 text-right text-xs font-semibold tabular-nums text-navy">{row.rankScore}/100</span>
                   </button>
                 ))}
               </div>
             )}
           </div>
 
-          <aside className="rounded-lg border border-line bg-white p-4">
-            <div className="text-xs font-semibold uppercase tracking-[0.14em] text-[#7b8d97]">
+          <aside className="scroller self-start rounded-lg border border-line bg-white p-3">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7b8d97]">
               {selected ? `${selected.taluka.taluka} - screening scorecard` : "Screening scorecard"}
             </div>
             {selected ? (
-              <div className="mt-3 space-y-2">
+              <div className="mt-2 space-y-1.5">
                 {([
                   ["Overall Feasibility Score", overall, `${selected.rankScore}/100`],
                   ["Feedstock Availability", feedstockBand, `${fmt(selected.biomassInRadiusKtpa, 0)} KTPA`],
@@ -215,12 +215,12 @@ export function ScoringPage() {
                   ["Pipeline Injection Optionality", pipeBand, selected.pipelineKm == null ? "—" : `${fmt(selected.pipelineKm, 0)} km`],
                   ["Cultivation Suitability", selected.district?.energyCropSuitability || bandFromScore(Math.min(100, selected.totalSurplusInRadiusKtpa)), ""],
                 ] as [string, Band, string][]).map(([label, value, detail]) => (
-                  <div key={label} title={detail || undefined} className="flex items-center justify-between gap-3 rounded-md bg-[#f7fafb] px-3 py-2 text-sm">
+                  <div key={label} title={detail || undefined} className="flex items-center justify-between gap-3 rounded-md bg-[#f7fafb] px-2.5 py-1.5 text-xs">
                     <span className="min-w-0">{label}</span>
-                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", tone(value))}>{value}</span>
+                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", tone(value))}>{value}</span>
                   </div>
                 ))}
-                <button type="button" onClick={pinSelected} className="mt-2 h-10 w-full rounded-md bg-[#004870] text-sm font-semibold text-white">
+                <button type="button" onClick={pinSelected} className="mt-1 h-8 w-full rounded-md bg-[#004870] text-xs font-semibold text-white">
                   Add to compare
                 </button>
               </div>
