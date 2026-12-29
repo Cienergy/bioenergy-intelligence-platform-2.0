@@ -163,7 +163,9 @@
     max-height: 60dvh;
     scrollbar-gutter: stable;
   }
+  .econ-rows { display: grid; row-gap: clamp(8px, 1.6vh, 14px); }
   @media (min-width: 1024px) and (min-height: 560px) {
+    .econ-page { min-height: 100%; }
     .fit-page {
       height: 100%;
     }

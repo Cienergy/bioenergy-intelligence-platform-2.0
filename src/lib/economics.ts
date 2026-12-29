@@ -11,6 +11,15 @@ import { projectReturns, type OperatingYear, type ProjectReturns, type ReturnAss
 export type EconProduct = "cbg" | "pellet";
 export type FeedShare = { id: FeedId; share: number };
 export type Digestate = "FOM + LFOM" | "FOM" | "LFOM" | "None";
+export const DIGESTATE_OPTIONS: Digestate[] = ["FOM", "FOM + LFOM", "LFOM", "None"];
+export const DEFAULT_DIGESTATE: Digestate = "FOM";
+export const PACKAGING_OPTIONS = ["Bags", "Bulk"];
+
+/** Digestate choice with its packaging, as "FOM, Bags". */
+export function digestateLabel(digestate: Digestate, packaging: string) {
+  return digestate.startsWith("FOM") ? `${digestate}, ${packaging}` : digestate;
+}
+
 export type SubsidyCase = "none" | "central" | "both";
 
 /** The pellet model's smallest plant is one pair of lines, about 60 TPD. */
@@ -151,7 +160,7 @@ export function operatingSheet(base: EconBase, inputs: EconInputs, inv: Inventor
   const sellsLfom = cbg && inputs.digestate.includes("LFOM");
   if (sellsFom) sell("FOM", design.fomTpd * design.operatingDays * keep * util, inputs.fomPrice * 1000, inr(inputs.fomPrice, "Kg"));
   if (sellsLfom) sell("LFOM", design.lfomSellTpd * design.operatingDays * keep * util, inputs.lfomPrice * 1000, inr(inputs.lfomPrice, "Kg"));
-  if (inputs.carbon) sell("Carbon Credits", base.credits * util, inputs.carbonUsd * inputs.fx * base.creditKeep, `${inputs.carbonUsd} USD/ Ton`);
+  if (inputs.carbon) sell("Carbon Credits", base.credits * util, inputs.carbonUsd * inputs.fx * base.creditKeep, `${inputs.carbonUsd} USD/ Tons`);
 
   const costs: SheetLine[] = [];
   let feedstockLakh = 0;

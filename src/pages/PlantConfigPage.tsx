@@ -5,7 +5,7 @@ import { CBG_DAYS, feedLabel, ktpa, PELLET_DAYS, tpdToKtpa, withKtpa } from "../
 import { FEED_BY_ID, priceFor, stateCodeOf, type FeedId } from "../lib/feedCatalog";
 import { rankFeeds } from "../lib/feedRank";
 import { harvestWindow } from "../lib/feedSeason";
-import { DEFAULT_SIZE, mixFromShares, normalise, PLANT_SIZES, topFeeds } from "../lib/economics";
+import { DEFAULT_DIGESTATE, DEFAULT_SIZE, DIGESTATE_OPTIONS, PACKAGING_OPTIONS, mixFromShares, normalise, PLANT_SIZES, topFeeds } from "../lib/economics";
 import { type MixLine, type ProductKind } from "../lib/plantDesign";
 import { useInventory } from "../lib/plantInventory";
 import { loadPlantCase, savePlantCase } from "../lib/plantCase";
@@ -71,7 +71,7 @@ export function PlantConfigPage() {
   const [temp, setTemp] = useState("40° C");
   const [upgrade, setUpgrade] = useState("Membrane Technology");
   const [saleMode, setSaleMode] = useState("Pipeline Injection");
-  const [digestate, setDigestate] = useState("FOM + LFOM");
+  const [digestate, setDigestate] = useState<string>(DEFAULT_DIGESTATE);
   const [transport, setTransport] = useState("Cascades");
   const [cascade, setCascade] = useState("Type II");
   const [packaging, setPackaging] = useState("Bags");
@@ -84,7 +84,8 @@ export function PlantConfigPage() {
       setShares([0, 1, 2].map((i) => Math.round(saved.shares![i]?.share ?? 0)));
       setTarget(saved.targetOutputTpd || DEFAULT_SIZE[kind]);
       setSaleMode(saved.saleMode || "Pipeline Injection");
-      setDigestate(saved.digestate || "FOM + LFOM");
+      setDigestate(saved.digestate || DEFAULT_DIGESTATE);
+      setPackaging(saved.packaging || "Bags");
       return;
     }
     setFeeds(topFeeds(ranked, kind).map((row) => row.id));
@@ -94,7 +95,7 @@ export function PlantConfigPage() {
   const outputShares = useMemo(() => normalise(feeds.map((id, i) => ({ id, share: shares[i] || 0 }))), [feeds, shares]);
   const mix: MixLine[] = useMemo(() => mixFromShares(outputShares, pool, kind, target, inventory), [outputShares, pool, kind, target, inventory]);
 
-  const persist = (patch: { saleMode?: string; digestate?: string } = {}) => {
+  const persist = (patch: { saleMode?: string; digestate?: string; packaging?: string } = {}) => {
     if (!site || !mix.length) return;
     savePlantCase({
       state: site.state,
@@ -105,6 +106,7 @@ export function PlantConfigPage() {
       shares: outputShares,
       saleMode,
       digestate,
+      packaging,
       targetOutputTpd: target,
       poolAvail: Object.fromEntries(pool.map((row) => [row.id, row.availableKtpa])),
       ...patch,
@@ -318,8 +320,8 @@ export function PlantConfigPage() {
                   ["Cascade Type", cascade, ["Type II", "Type III"], setCascade],
                   ["Residual Pressure", "30 Bars", ["30 Bars"], () => undefined],
                 ]} />
-                <ConfigRow label="Digestate sale" value={digestate} options={["FOM + LFOM", "FOM", "LFOM", "None"]} onChange={(value) => { setDigestate(value); persist({ digestate: value }); }} extras={[
-                  ["Packaging", packaging, ["Bags", "Bulk"], setPackaging],
+                <ConfigRow label="Digestate sale" value={digestate} options={DIGESTATE_OPTIONS} onChange={(value) => { setDigestate(value); persist({ digestate: value }); }} extras={[
+                  ["Packaging", packaging, PACKAGING_OPTIONS, (value) => { setPackaging(value); persist({ packaging: value }); }],
                   ["Bagging Line", bagging, ["In-House", "Outsourced"], setBagging],
                 ]} />
               </div>

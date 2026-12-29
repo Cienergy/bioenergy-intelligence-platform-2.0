@@ -19,7 +19,7 @@ export const DEFAULT_ASSUMPTIONS: ReturnAssumptions = {
   lifeYears: 15,
   constructionMonths: 12,
   utilisationY1: 0.55,
-  utilisationLater: 1,
+  utilisationLater: 0.55,
   debtShare: 0.75,
   interestRate: 0.09,
   tenureYears: 10,

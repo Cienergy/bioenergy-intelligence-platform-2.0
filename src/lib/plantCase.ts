@@ -16,6 +16,7 @@ export type PlantCase = {
   shares?: { id: FeedId; share: number }[];
   saleMode?: string;
   digestate?: string;
+  packaging?: string;
 };
 
 const listeners = new Set<() => void>();
