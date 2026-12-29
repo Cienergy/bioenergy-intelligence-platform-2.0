@@ -5,9 +5,10 @@ import { CBG_DAYS, feedLabel, ktpa, PELLET_DAYS, tpdToKtpa, withKtpa } from "../
 import { FEED_BY_ID, priceFor, stateCodeOf, type FeedId } from "../lib/feedCatalog";
 import { rankFeeds } from "../lib/feedRank";
 import { harvestWindow } from "../lib/feedSeason";
+import { DEFAULT_SIZE, mixFromShares, normalise, PLANT_SIZES, topFeeds } from "../lib/economics";
 import { type MixLine, type ProductKind } from "../lib/plantDesign";
 import { useInventory } from "../lib/plantInventory";
-import { savePlantCase } from "../lib/plantCase";
+import { loadPlantCase, savePlantCase } from "../lib/plantCase";
 import { siteKey, useSite } from "../lib/SiteContext";
 import { defaultTaluka, talukasForDistrict } from "../lib/talukaSelect";
 import { findDistrictInState, matchesState, type Taluka } from "../lib/types";
@@ -15,7 +16,6 @@ import { useSiteCatchment } from "../lib/useSiteCatchment";
 import { cn, fmt } from "../lib/utils";
 
 const RADII = [25, 40, 50, 60, 75, 100];
-const SIZES = [5, 10, 12.5, 15, 20, 25];
 const STEPS = [
   { id: "feed", label: "Select Feed Configuration" },
   { id: "plant", label: "Select Plant Configuration" },
@@ -57,7 +57,9 @@ export function PlantConfigPage() {
 
   const [feeds, setFeeds] = useState<FeedId[]>([]);
   const [shares, setShares] = useState<number[]>([40, 40, 20]);
-  const [target, setTarget] = useState(product === "cbg" ? 20 : 20);
+  const kind = product === "cbg" ? "cbg" : "pellet";
+  const SIZES = PLANT_SIZES[kind];
+  const [target, setTarget] = useState(DEFAULT_SIZE[kind]);
   const [step, setStep] = useState<(typeof STEPS)[number]["id"]>("feed");
   const [pretreat, setPretreat] = useState("Shredder + Hammer");
   const [shredder, setShredder] = useState("Primov");
@@ -69,27 +71,30 @@ export function PlantConfigPage() {
   const [temp, setTemp] = useState("40° C");
   const [upgrade, setUpgrade] = useState("Membrane Technology");
   const [saleMode, setSaleMode] = useState("Pipeline Injection");
-  const [digestate, setDigestate] = useState("FOM");
+  const [digestate, setDigestate] = useState("FOM + LFOM");
   const [transport, setTransport] = useState("Cascades");
   const [cascade, setCascade] = useState("Type II");
   const [packaging, setPackaging] = useState("Bags");
   const [bagging, setBagging] = useState("In-House");
 
   useEffect(() => {
-    const top = ranked.slice(0, 3).map((row) => row.id);
-    setFeeds(top);
+    const saved = loadPlantCase();
+    if (saved?.siteKey === key && saved.product === product && saved.shares?.length) {
+      setFeeds(saved.shares.map((row) => row.id));
+      setShares([0, 1, 2].map((i) => Math.round(saved.shares![i]?.share ?? 0)));
+      setTarget(saved.targetOutputTpd || DEFAULT_SIZE[kind]);
+      setSaleMode(saved.saleMode || "Pipeline Injection");
+      setDigestate(saved.digestate || "FOM + LFOM");
+      return;
+    }
+    setFeeds(topFeeds(ranked, kind).map((row) => row.id));
+    setTarget((t) => (PLANT_SIZES[kind].includes(t) ? t : DEFAULT_SIZE[kind]));
   }, [key, product, ranked.map((row) => row.id).join("|")]);
 
-  const mix: MixLine[] = useMemo(() => {
-    const totalShare = shares.slice(0, feeds.length).reduce((sum, n) => sum + n, 0) || 1;
-    return feeds.map((id, index) => {
-      const row = available.find((item) => item.id === id);
-      const share = (shares[index] || 0) / totalShare;
-      return { id, useKtpa: Math.max(0, (row?.availableKtpa || 0) * share) };
-    });
-  }, [feeds, shares, available]);
+  const outputShares = useMemo(() => normalise(feeds.map((id, i) => ({ id, share: shares[i] || 0 }))), [feeds, shares]);
+  const mix: MixLine[] = useMemo(() => mixFromShares(outputShares, pool, kind, target, inventory), [outputShares, pool, kind, target, inventory]);
 
-  const createDesign = () => {
+  const persist = (patch: { saleMode?: string; digestate?: string } = {}) => {
     if (!site || !mix.length) return;
     savePlantCase({
       state: site.state,
@@ -97,16 +102,25 @@ export function PlantConfigPage() {
       siteKey: key,
       product,
       mix,
+      shares: outputShares,
+      saleMode,
+      digestate,
       targetOutputTpd: target,
       poolAvail: Object.fromEntries(pool.map((row) => [row.id, row.availableKtpa])),
+      ...patch,
     });
+  };
+
+  const createDesign = () => {
+    if (!site || !mix.length) return;
+    persist();
     setStep((current) => (current === "feed" ? "plant" : current));
   };
 
   if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
 
-  const topFeeds = ranked.slice(0, 3);
+  const shownFeeds = topFeeds(ranked, kind);
   const days = product === "cbg" ? CBG_DAYS : PELLET_DAYS;
   const suitability = district?.energyCropSuitability || ((catchment?.napierKtpa || 0) > 0 ? "High" : "—");
   const pipeKm = catchment?.pipelineKm == null ? "—" : `${fmt(catchment.pipelineKm, 0)} Km`;
@@ -153,7 +167,7 @@ export function PlantConfigPage() {
               <div>
                 <div className="deck-label mb-2">Net available feedstocks</div>
                 <div className="space-y-2.5">
-                  {topFeeds.map((row) => (
+                  {shownFeeds.map((row) => (
                     <div key={row.id} className="grid grid-cols-[1.2fr_1fr_0.9fr] gap-2">
                       <div className="deck-chip chip-teal">{feedLabel(row.label)}</div>
                       <div className="deck-chip chip-white">{withKtpa(row.availableKtpa)}</div>
@@ -296,7 +310,7 @@ export function PlantConfigPage() {
                     </div>
                   </div>
                 </div>
-                <ConfigRow label="CBG sale mode" value={saleMode} options={["Pipeline Injection", "Cascade"]} onChange={setSaleMode} extras={[
+                <ConfigRow label="CBG sale mode" value={saleMode} options={["Pipeline Injection", "Cascade"]} onChange={(value) => { setSaleMode(value); persist({ saleMode: value }); }} extras={[
                   ["One way Distance", pipeKm, [], () => undefined],
                   ["Daily Idle Time", "4 Hrs", ["4 Hrs"], () => undefined],
                 ]} />
@@ -304,7 +318,7 @@ export function PlantConfigPage() {
                   ["Cascade Type", cascade, ["Type II", "Type III"], setCascade],
                   ["Residual Pressure", "30 Bars", ["30 Bars"], () => undefined],
                 ]} />
-                <ConfigRow label="Digestate sale" value={digestate} options={["FOM", "LFOM"]} onChange={setDigestate} extras={[
+                <ConfigRow label="Digestate sale" value={digestate} options={["FOM + LFOM", "FOM", "LFOM", "None"]} onChange={(value) => { setDigestate(value); persist({ digestate: value }); }} extras={[
                   ["Packaging", packaging, ["Bags", "Bulk"], setPackaging],
                   ["Bagging Line", bagging, ["In-House", "Outsourced"], setBagging],
                 ]} />

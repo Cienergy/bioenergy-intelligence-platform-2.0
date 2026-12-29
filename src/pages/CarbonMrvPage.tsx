@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { ActionButton, FilterBar, FilterField, PageHeading, KPI_TONES, selectClass } from "../components/SiteFilters";
 import { carbonForPlant } from "../lib/plantCarbon";
 import { useData } from "../lib/DataContext";
-import { defaultMix, designPlant } from "../lib/plantDesign";
+import { DEFAULT_SIZE, defaultShares, mixFromShares } from "../lib/economics";
+import { designPlant } from "../lib/plantDesign";
 import { useInventory } from "../lib/plantInventory";
 import { usePlantCase } from "../lib/plantCase";
 import { siteKey } from "../lib/SiteContext";
@@ -18,13 +19,13 @@ export function CarbonMrvPage() {
   const [ready, setReady] = useState(false);
   const key = siteKey(site);
   const product = mode === "pellet" ? "pellet" : "cbg";
-  const target = saved?.siteKey === key && saved.targetOutputTpd ? saved.targetOutputTpd : product === "cbg" ? 10 : 20;
+  const target = saved?.siteKey === key && saved.targetOutputTpd ? saved.targetOutputTpd : DEFAULT_SIZE[product];
 
   const mix = useMemo(() => {
     if (!pool.length) return [];
     if (saved?.siteKey === key && saved.mix.length && saved.product === product) return saved.mix;
-    return defaultMix(pool, product);
-  }, [pool, saved, key, product]);
+    return district ? mixFromShares(defaultShares(pool, product, district, inventory), pool, product, target, inventory) : [];
+  }, [pool, saved, key, product, district, target, inventory]);
 
   const result = useMemo(() => {
     if (!ready || !site || !district || !mix.length) return null;
