@@ -17,7 +17,7 @@ export function FilterBar({ children }: { children: ReactNode }) {
 export function FilterField({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
     <label className={cn("flex min-w-[130px] flex-1 flex-col gap-0.5", className)}>
-      <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7b8d97]">{label}</span>
+      <span className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-[#7b8d97]">{label}</span>
       {children}
     </label>
   );
@@ -117,7 +117,7 @@ export function DataTable({
               {headers.map((header, index) => (
                 <th
                   key={header}
-                  className={cn("px-2 py-1.5 align-middle font-semibold leading-tight", numericSet.has(index) ? "text-center" : "text-left")}
+                  className={cn("px-1.5 py-1.5 align-middle font-semibold leading-tight", numericSet.has(index) ? "text-center" : "text-left")}
                 >
                   <span className="inline-flex items-center gap-1">
                     {header}
@@ -125,7 +125,7 @@ export function DataTable({
                       <button
                         type="button"
                         aria-label={`Filter ${header}`}
-                        className="rounded px-1 text-[10px] text-white/80 hover:bg-white/15"
+                        className="rounded px-0.5 text-[10px] text-white/80 hover:bg-white/15"
                         onClick={() => setOpen(open === index ? null : index)}
                       >
                         ▾
@@ -158,7 +158,7 @@ export function DataTable({
                     <td
                       key={cellIndex}
                       className={cn(
-                        "px-2 py-1.5 text-[#123044]",
+                        "px-1.5 py-1 text-[#123044]",
                         numericSet.has(cellIndex) && "whitespace-nowrap text-center tabular-nums",
                         cell === "—" && "text-center text-[10px] text-[#9aa8b0]"
                       )}
@@ -175,7 +175,7 @@ export function DataTable({
                 {total.map((cell, index) => (
                   <td
                     key={index}
-                    className={cn("px-2 py-1.5 align-middle font-semibold leading-tight", numericSet.has(index) && "text-center tabular-nums")}
+                    className={cn("px-1.5 py-1.5 align-middle font-semibold leading-tight", numericSet.has(index) && "text-center tabular-nums")}
                   >
                     {cell}
                   </td>

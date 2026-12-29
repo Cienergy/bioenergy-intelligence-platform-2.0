@@ -223,7 +223,7 @@ export function EconomicsPage() {
       ) : !cases ? (
         null
       ) : panel === "returns" ? (
-        <div className="fit-col flex-1 gap-3">
+        <div className="fit-col flex-1 gap-2">
           <div className="grid shrink-0 gap-2 lg:grid-cols-3">
             <ReturnsCard title="Returns (no subsidy)" view={cases.plain} shade="border-l-[#004870]" />
             <ReturnsCard title="Returns (MoPNG subsidy)" view={cases.central} shade="border-l-[#00a78e]" />
@@ -246,8 +246,8 @@ export function EconomicsPage() {
                   ["Capex", cases.plain.finance.capexLakh],
                 ].map(([label, value]) => (
                   <tr key={String(label)} className="border-t border-line">
-                    <td className="px-3 py-1 text-muted">{label}</td>
-                    <td className="px-3 py-1 text-right font-semibold tabular-nums text-navy">
+                    <td className="px-3 py-0.5 text-muted">{label}</td>
+                    <td className="px-3 py-0.5 text-right font-semibold tabular-nums text-navy">
                       {label === "Weighted feed cost" ? `₹ ${fmt(cases.plain.finance.weightedPrice, 0)}/MT` : `₹ ${fmtCr(value as number)} Cr`}
                     </td>
                   </tr>
@@ -322,8 +322,8 @@ function ReturnsCard({ title, view, shade }: { title: string; view: CaseView; sh
   return (
     <div className={`rounded-lg border border-line border-l-4 ${shade} bg-white px-3 py-2`}>
       <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{title}</div>
-      <dl className="mt-1.5 space-y-1">
-        <div className="flex items-baseline justify-between gap-2"><dt className="text-xs text-muted">Project IRR (post tax)</dt><dd className="text-base font-semibold tabular-nums text-navy">{pct(view.returns.projectIrr)}</dd></div>
+      <dl className="mt-1 space-y-0.5">
+        <div className="flex items-baseline justify-between gap-2"><dt className="text-xs text-muted">Project IRR (post tax)</dt><dd className="text-sm font-semibold tabular-nums text-navy">{pct(view.returns.projectIrr)}</dd></div>
         <div className="flex items-baseline justify-between gap-2"><dt className="text-xs text-muted">Equity IRR (post tax)</dt><dd className="text-sm font-semibold tabular-nums text-navy">{pct(view.returns.equityIrr)}</dd></div>
         <div className="flex items-baseline justify-between gap-2"><dt className="text-xs text-muted">DSCR</dt><dd className="text-sm font-semibold tabular-nums text-navy">{view.returns.dscr == null ? "—" : `${fmt(view.returns.dscr, 1)}x`}</dd></div>
         <div className="flex items-baseline justify-between gap-2"><dt className="text-xs text-muted">Simple payback</dt><dd className="text-sm font-semibold tabular-nums text-navy">{view.returns.paybackYears ? `${fmt(view.returns.paybackYears, 1)} years` : "—"}</dd></div>

@@ -328,7 +328,7 @@ function ConfigRow({
           <label key={name} className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
             {name}
             {choices.length ? (
-              <select className="mt-0.5 block h-8 rounded-md border border-[#8fd14f] bg-[#8fd14f] px-2.5 text-xs font-semibold text-[#123044]" value={current} onChange={(e) => set(e.target.value)}>
+              <select className="mt-0.5 block h-8 w-full rounded-md border border-[#8fd14f] bg-[#8fd14f] px-2.5 text-xs font-semibold text-[#123044]" value={current} onChange={(e) => set(e.target.value)}>
                 {choices.map((choice) => <option key={choice}>{choice}</option>)}
               </select>
             ) : (

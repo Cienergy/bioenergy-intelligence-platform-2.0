@@ -82,15 +82,13 @@
     flex-direction: column;
   }
   .scroller {
-    overflow: auto;
-    max-height: 60dvh;
-    overscroll-behavior: contain;
+    overflow-x: auto;
     scrollbar-width: thin;
     scrollbar-color: #8fa3ae #eef2f4;
   }
   .scroller-fixed {
-    overflow-y: scroll;
-    height: 60dvh;
+    overflow-y: auto;
+    max-height: 60dvh;
     scrollbar-gutter: stable;
   }
   @media (min-width: 1024px) and (min-height: 560px) {
@@ -111,12 +109,14 @@
       height: auto;
     }
     .scroller {
+      overflow: auto;
+      overscroll-behavior: contain;
       max-height: none;
       min-height: 0;
     }
     .scroller-fixed {
       flex: 1 1 0;
-      height: auto;
+      overflow-y: scroll;
     }
   }
 }

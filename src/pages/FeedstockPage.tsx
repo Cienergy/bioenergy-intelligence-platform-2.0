@@ -222,7 +222,7 @@ export function FeedstockPage() {
       {!catchment ? (
         null
       ) : (
-        <div className="fit-body grid gap-3 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <div className="fit-body grid gap-3 lg:grid-cols-[200px_minmax(0,1fr)]">
           <div className="flex min-h-0 flex-col gap-2 p-[3px]">
             <KpiCard tone={0} active={view === "biomass"} value={`${fmt(biomassMt, 0)} MT`} label="Available Biomass In Catchment" onClick={() => setView("biomass")} />
             <KpiCard tone={1} active={view === "map"} value={`${fmt(demandMt, 0)} MT`} label="Aggregate Competitive Demand" onClick={() => setView("map")} />
