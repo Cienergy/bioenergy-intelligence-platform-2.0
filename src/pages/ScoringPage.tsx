@@ -2,14 +2,15 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ActionButton, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
+import { priceFor, stateCodeOf } from "../lib/feedCatalog";
 import { DEFAULT_SCAN_FILTERS, suggestTalukaLocations, type TalukaSuggestion } from "../lib/scanLocations";
 import { bandFromScore } from "../lib/screening";
-import { useSite } from "../lib/SiteContext";
+import { siteId, useSite } from "../lib/SiteContext";
 import { cn, fmt } from "../lib/utils";
 
 const ScanMap = lazy(() => import("../components/ScanMap").then((m) => ({ default: m.ScanMap })));
 
-const RADII = [25, 50, 75, 100, 150];
+const RADII = [25, 40, 50, 60, 75, 100];
 
 function scoreFor(row: TalukaSuggestion, priority: string) {
   if (priority === "feedstock") return Math.min(100, Math.round(row.biomassInRadiusKtpa));
@@ -26,10 +27,10 @@ function tone(label: "High" | "Medium" | "Low") {
 
 export function ScoringPage() {
   const { data, mode, loading, error, params } = useData();
-  const { pinSite, pins } = useSite();
+  const { pinSite, pins, site, activateSite } = useSite();
   const [state, setState] = useState("All India");
   const [priority, setPriority] = useState("score");
-  const [radiusKm, setRadiusKm] = useState(50);
+  const [radiusKm, setRadiusKm] = useState(60);
   const [view, setView] = useState<"list" | "map">("list");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [ran, setRan] = useState(false);
@@ -90,11 +91,14 @@ export function ScoringPage() {
   if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading the desk dataset…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
 
+  const stateCode = stateCodeOf(selected?.taluka.state, null);
+  const delivered = selected ? priceFor(stateCode, "paddy", {}) : 0;
   const feedstockBand = selected ? bandFromScore(Math.min(100, selected.biomassInRadiusKtpa)) : "Low";
-  const costBand = selected ? bandFromScore(selected.pipelineKm == null ? 45 : Math.max(20, 100 - selected.pipelineKm)) : "Low";
+  const costBand = selected ? (delivered > 0 && delivered <= 3600 ? "High" : delivered <= 5000 ? "Medium" : "Low") : "Low";
   const demandBand = selected ? bandFromScore(Math.min(100, selected.demandTpd * 2)) : "Low";
   const pipeBand = selected ? (selected.pipelineOk ? "High" : selected.pipelineKm != null && selected.pipelineKm <= 75 ? "Medium" : "Low") : "Low";
   const overall = selected ? bandFromScore(selected.rankScore) : "Low";
+  const activeId = site ? siteId(site) : "";
 
   return (
     <div>
@@ -144,10 +148,29 @@ export function ScoringPage() {
         >
           {ranking ? "Ranking…" : "Rank sites"}
         </ActionButton>
-        <Link to="/compare" className="inline-flex h-10 items-center rounded-md border border-[#00a78e] px-4 text-sm font-semibold text-[#007866]">
+        <Link to="/compare" className="inline-flex h-10 items-center rounded-md bg-[#00a78e] px-4 text-sm font-semibold text-white">
           Compare sites{pins.length ? ` (${pins.length})` : ""}
         </Link>
       </FilterBar>
+
+      {pins.length ? (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {pins.map((pin) => {
+            const id = siteId(pin);
+            const active = id === activeId;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => activateSite(id)}
+                className={cn("rounded-full px-3 py-1 text-xs font-semibold", active ? "bg-[#004870] text-white" : "border border-line bg-white text-navy")}
+              >
+                {active ? "Active" : "Select"} · {pin.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       {!ran ? (
         <div className="rounded-lg border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
@@ -179,8 +202,7 @@ export function ScoringPage() {
                     className={cn("mb-2 flex w-full items-center gap-3 rounded-md px-2 py-2 text-left", selected?.id === row.id && "bg-[#e7f6f3]")}
                   >
                     <span className="min-w-0 flex-1 text-sm font-medium text-navy">
-                      <span className="block truncate">{row.taluka.taluka}</span>
-                      <span className="block truncate text-xs font-normal text-muted">{row.taluka.state}</span>
+                      <span className="block truncate">{row.taluka.taluka}, {row.taluka.state}</span>
                     </span>
                     <span className="hidden h-3 w-28 shrink-0 overflow-hidden rounded-full bg-[#e6ecef] sm:block sm:w-40 md:flex-1">
                       <span className="block h-full rounded-full bg-[#00a78e]" style={{ width: `${Math.max(4, row.rankScore)}%` }} />
@@ -198,24 +220,28 @@ export function ScoringPage() {
             </div>
             {selected ? (
               <div className="mt-3 space-y-2">
+                <div className="flex items-center justify-between gap-3 rounded-md bg-[#004870] px-3 py-2 text-sm text-white">
+                  <span>Overall feasibility score</span>
+                  <span className="font-semibold">{selected.rankScore}/100 · {overall}</span>
+                </div>
                 {[
-                  ["Feedstock Availability", feedstockBand],
-                  ["Delivered Feedstock Cost", costBand],
-                  ["Cultivation Suitability", bandFromScore(Math.min(100, selected.totalSurplusInRadiusKtpa))],
-                  ["CGD / GA Demand", demandBand],
-                  ["Pipeline Injection Optionality", pipeBand],
-                  ["Overall Feasibility Score", overall],
+                  ["Catchment radius", `${radiusKm} km`],
+                  ["Feedstock availability", `${fmt(selected.biomassInRadiusKtpa, 0)} KTPA · ${feedstockBand}`],
+                  ["Delivered feedstock cost", `₹ ${fmt(delivered, 0)}/MT · ${costBand}`],
+                  ["CGD / GA demand", `${fmt(selected.demandTpd, 1)} TPD · ${demandBand}`],
+                  ["Pipeline optionality", `${selected.pipelineKm == null ? "—" : `${fmt(selected.pipelineKm, 0)} km`} · ${pipeBand}`],
+                  ["Cultivation suitability", bandFromScore(Math.min(100, selected.totalSurplusInRadiusKtpa))],
                 ].map(([label, value]) => (
                   <div key={label} className="flex items-center justify-between gap-3 rounded-md bg-[#f7fafb] px-3 py-2 text-sm">
                     <span className="min-w-0">{label}</span>
-                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", tone(value as "High" | "Medium" | "Low"))}>{value}</span>
+                    <span className={cn("shrink-0 text-xs font-semibold", ["High", "Medium", "Low"].includes(value) ? cn("rounded-full px-2 py-0.5", tone(value as "High" | "Medium" | "Low")) : "text-navy")}>{value}</span>
                   </div>
                 ))}
                 <p className="pt-2 text-xs text-muted">
-                  {fmt(selected.biomassInRadiusKtpa, 0)} KTPA in {radiusKm} km · {selected.competitorsInRadius} competitors · demand {fmt(selected.demandTpd, 1)} TPD
+                  {selected.competitorsInRadius} operational competitors. Delivered cost uses the state Rice/Paddy Straw price.
                 </p>
                 <button type="button" onClick={pinSelected} className="mt-2 h-10 w-full rounded-md bg-[#004870] text-sm font-semibold text-white">
-                  Use this site
+                  Add to compare
                 </button>
               </div>
             ) : (

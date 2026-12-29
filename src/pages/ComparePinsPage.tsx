@@ -65,16 +65,16 @@ export function ComparePinsPage() {
         better: "high",
       },
       {
-        label: "Top crop",
+        label: "Top 3 crops",
         value: (c) => c.topCrop?.ktpa ?? null,
         show: (_v, c) => c.topCrop?.label || "—",
         better: null,
       },
       {
-        label: "Crop production",
-        value: (c) => c.cropProductionKtpa,
-        show: (v) => `${fmt(v, 0)} KTPA`,
-        better: "high",
+        label: "Tehsils in radius",
+        value: (c) => c.talukas.length,
+        show: (v) => fmt(v, 0),
+        better: null,
       },
       isPellet
         ? {

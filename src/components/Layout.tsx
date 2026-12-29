@@ -12,8 +12,8 @@ export function Layout() {
   const active = moduleForPath(pathname);
 
   return (
-    <div className="min-h-screen bg-[#f4f7f8] text-ink">
-      <header className="no-print sticky top-0 z-40 flex h-[68px] items-center justify-between border-b border-[#e6ecef] bg-white px-5">
+    <div className="flex h-dvh flex-col overflow-hidden bg-white text-ink">
+      <header className="no-print flex h-[68px] shrink-0 items-center justify-between border-b border-[#e6ecef] bg-white px-5">
         <Link to="/" className="flex items-center gap-3">
           <span className="h-8 w-[7px] rounded-sm bg-[#7ac943]" aria-hidden />
           <span className="text-[22px] font-semibold tracking-tight text-[#004870]">Cienergy</span>
@@ -42,8 +42,8 @@ export function Layout() {
         </div>
       </header>
 
-      <div className="flex min-h-[calc(100dvh-68px)]">
-        <aside className="no-print sticky top-[68px] hidden h-[calc(100dvh-68px)] w-[228px] shrink-0 flex-col bg-[#004870] px-3 py-4 text-white md:flex">
+      <div className="flex min-h-0 flex-1">
+        <aside className="no-print hidden h-full w-[228px] shrink-0 flex-col bg-[#004870] px-3 py-4 text-white md:flex">
           <nav className="flex flex-1 flex-col gap-1">
             {PLATFORM_MODULES.map((mod) => {
               const selected = active?.id === mod.id;
@@ -72,6 +72,7 @@ export function Layout() {
               return (
                 <div key={id} className={cn("flex items-center justify-between gap-2 rounded-md px-2 py-1", on && "bg-white/10")}>
                   <button type="button" className="truncate text-left" onClick={() => activateSite(id)}>
+                    {on ? "Active · " : "Select · "}
                     {pin.label}
                   </button>
                   <button
@@ -85,17 +86,6 @@ export function Layout() {
                 </div>
               );
             })}
-            <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1">
-              <Link to="/compare" className="hover:text-white">
-                Compare
-              </Link>
-              <Link to="/inventory" className="hover:text-white">
-                Inventory
-              </Link>
-              <Link to="/ga" className="hover:text-white">
-                GA
-              </Link>
-            </div>
             <div>Cienergy CoE</div>
           </div>
         </aside>
@@ -115,7 +105,7 @@ export function Layout() {
               </NavLink>
             ))}
           </nav>
-          <main className="min-w-0 flex-1 px-4 py-5 md:px-7">
+          <main className="min-h-0 min-w-0 flex-1 overflow-auto px-4 py-5 md:px-7">
             <ErrorBoundary label="This page hit a problem" resetKey={pathname}>
               <Outlet />
             </ErrorBoundary>

@@ -12,6 +12,7 @@ import type {
   Taluka,
 } from "./types";
 import { matchesState, normalizeStateName } from "./types";
+import { isOperational } from "./deskFormat";
 import { haversineKm } from "./utils";
 import { fmt } from "./utils";
 
@@ -222,7 +223,7 @@ export function suggestTalukaLocations(
   // CBG plants usually lack lat/lon — count by district of talukas inside the radius
   const plantsByDistrict = new Map<string, number>();
   for (const p of plants) {
-    if (!p.district) continue;
+    if (!p.district || !isOperational(p.status)) continue;
     const key = `${normalizeStateName(p.state)}|${(p.district || "").toLowerCase()}`;
     plantsByDistrict.set(key, (plantsByDistrict.get(key) || 0) + 1);
   }

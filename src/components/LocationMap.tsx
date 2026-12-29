@@ -42,6 +42,8 @@ type Props = {
   selectedKey?: string | null;
   onTalukaClick?: (key: string) => void;
   onTalukaHover?: (key: string | null) => void;
+  /** Catchment view: pin and radius only. */
+  simple?: boolean;
 };
 
 const BUBBLE_LAYER = "taluka-bubbles";
@@ -104,6 +106,7 @@ export function LocationMap({
   selectedKey = null,
   onTalukaClick,
   onTalukaHover,
+  simple = false,
 }: Props) {
   const ref = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
@@ -235,7 +238,7 @@ export function LocationMap({
           id: "radius-line",
           type: "line",
           source: "radius",
-          paint: { "line-color": "#2f5d42", "line-width": 1.8, "line-dasharray": [3, 2] },
+          paint: { "line-color": simple ? "#2f9e44" : "#2f5d42", "line-width": simple ? 2.4 : 1.8, "line-dasharray": simple ? [1, 0] : [3, 2] },
         });
       }
 
@@ -263,7 +266,9 @@ export function LocationMap({
       }
 
       // Canopy surplus heat (canvas → image overlay)
-      const heatPoints = talukas
+      const heatPoints = simple
+        ? []
+        : talukas
         .filter((t) => t.lat != null && t.lon != null && (t.totalSurplusT || 0) > 0)
         .map((t) => ({
           lat: t.lat!,
@@ -318,7 +323,9 @@ export function LocationMap({
       // Bubble anchors (taluka surplus)
       const bubbles = {
         type: "FeatureCollection" as const,
-        features: talukas
+        features: simple
+          ? []
+          : talukas
           .filter((t) => t.lat != null && t.lon != null)
           .map((t) => ({
             type: "Feature" as const,
@@ -361,7 +368,9 @@ export function LocationMap({
 
       const napierFeatures = {
         type: "FeatureCollection" as const,
-        features: napierTalukas
+        features: simple
+          ? []
+          : napierTalukas
           .filter((t) => t.lat != null && t.lon != null)
           .map((t) => {
             const napier = t.napierT || 0;
@@ -404,21 +413,21 @@ export function LocationMap({
           .addTo(map)
       );
 
-      for (const p of pellets.slice(0, 80)) {
+      for (const p of simple ? [] : pellets.slice(0, 80)) {
         if (p.lat == null || p.lon == null) continue;
         const el = document.createElement("div");
         el.className = "h-2.5 w-2.5 rounded-full border border-white bg-amber-500 shadow";
         el.title = p.company || "Pellet unit";
         markersRef.current.push(new Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map));
       }
-      for (const c of closed.slice(0, 40)) {
+      for (const c of simple ? [] : closed.slice(0, 40)) {
         if (c.lat == null || c.lon == null) continue;
         const el = document.createElement("div");
         el.className = "h-2.5 w-2.5 rounded-full border border-white bg-red-600 shadow";
         el.title = c.name || "Closed plant";
         markersRef.current.push(new Marker({ element: el }).setLngLat([c.lon, c.lat]).addTo(map));
       }
-      for (const p of plants.slice(0, 80)) {
+      for (const p of simple ? [] : plants.slice(0, 80)) {
         // Rotate a child: a rotated marker root would also rotate its map offset.
         const el = document.createElement("div");
         el.className = "grid h-4 w-4 place-items-center";
@@ -428,7 +437,7 @@ export function LocationMap({
         el.appendChild(diamond);
         markersRef.current.push(new Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map));
       }
-      for (const d of demand.slice(0, 40)) {
+      for (const d of simple ? [] : demand.slice(0, 40)) {
         const el = document.createElement("div");
         const size = Math.max(10, Math.min(22, 8 + (d.weight || 0) / 4));
         el.style.width = `${size}px`;
@@ -465,7 +474,7 @@ export function LocationMap({
     syncRef.current = sync;
     // Sources exist after the first paint even while tiles are still loading.
     if (map.getSource("radius") || map.isStyleLoaded()) sync();
-  }, [center.lat, center.lon, radiusKm, talukas, napierTalukas, pellets, closed, plants, demand, showBhuvan, bhuvanLayer]);
+  }, [center.lat, center.lon, radiusKm, talukas, napierTalukas, pellets, closed, plants, demand, showBhuvan, bhuvanLayer, simple]);
 
   // Ring and label the hovered and inspected talukas without rebuilding the layers.
   useEffect(() => {

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { cn } from "../lib/utils";
 
 export function PageHeading({ title, subtitle }: { title: string; subtitle: string }) {
@@ -75,55 +75,125 @@ export function KpiCard({
         active && "ring-2 ring-[#004870] ring-offset-2"
       )}
     >
-      <div className="text-lg font-semibold tabular-nums">{value}</div>
+      <div className="text-base font-semibold leading-snug tabular-nums">{value}</div>
       <div className={cn("mt-1 text-xs", darkText ? "text-[#004870]/80" : "text-white/90")}>{label}</div>
       {detail ? <div className={cn("mt-0.5 text-[11px]", darkText ? "text-[#004870]/70" : "text-white/75")}>{detail}</div> : null}
     </button>
   );
 }
 
-export function DataTable({ headers, rows, total }: { headers: string[]; rows: string[][]; total?: string[] }) {
+export function DataTable({
+  headers,
+  rows,
+  total,
+  numeric = [],
+  filterable = false,
+}: {
+  headers: string[];
+  rows: string[][];
+  total?: string[];
+  numeric?: number[];
+  filterable?: boolean;
+}) {
+  const [filters, setFilters] = useState<Record<number, string>>({});
+  const [open, setOpen] = useState<number | null>(null);
+  const numericSet = useMemo(() => new Set(numeric), [numeric]);
+  const visible = rows.filter((row) =>
+    headers.every((_, index) => {
+      const chosen = filters[index];
+      return !chosen || row[index] === chosen;
+    })
+  );
+  const applied = Object.entries(filters)
+    .filter(([, value]) => value)
+    .map(([index, value]) => `${headers[Number(index)]}: ${value}`);
+
   return (
-    <div className="overflow-auto rounded-lg border border-[#d7dee3] bg-white">
-      <table className="min-w-full text-left text-xs">
-        <thead className="bg-[#00a78e] text-white">
-          <tr>
-            {headers.map((header) => (
-              <th key={header} className="whitespace-nowrap px-3 py-2 font-semibold">
-                {header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
+    <div>
+      {applied.length ? (
+        <div className="mb-2 text-[11px] text-[#5d7380]">Filtered by {applied.join(" · ")}</div>
+      ) : null}
+      <div className="max-h-[520px] overflow-auto rounded-lg border border-[#d7dee3] bg-white">
+        <table className="min-w-full text-xs">
+          <thead className="sticky top-0 bg-[#00a78e] text-white">
             <tr>
-              <td className="px-3 py-6 text-muted" colSpan={headers.length}>
-                No rows in this catchment.
-              </td>
+              {headers.map((header, index) => (
+                <th
+                  key={header}
+                  className={cn("whitespace-nowrap px-3 py-2 font-semibold", numericSet.has(index) ? "text-center" : "text-left")}
+                >
+                  <span className="inline-flex items-center gap-1">
+                    {header}
+                    {filterable ? (
+                      <button
+                        type="button"
+                        aria-label={`Filter ${header}`}
+                        className="rounded px-1 text-[10px] text-white/80 hover:bg-white/15"
+                        onClick={() => setOpen(open === index ? null : index)}
+                      >
+                        ▾
+                      </button>
+                    ) : null}
+                  </span>
+                  {filterable && open === index ? (
+                    <select
+                      className="mt-1 block w-full rounded border border-white/30 bg-white px-1 py-0.5 text-[11px] font-normal text-[#123044]"
+                      value={filters[index] || ""}
+                      onChange={(e) => {
+                        setFilters((current) => ({ ...current, [index]: e.target.value }));
+                        setOpen(null);
+                      }}
+                    >
+                      <option value="">All</option>
+                      {[...new Set(rows.map((row) => row[index]).filter(Boolean))].sort().map((value) => (
+                        <option key={value}>{value}</option>
+                      ))}
+                    </select>
+                  ) : null}
+                </th>
+              ))}
             </tr>
-          ) : (
-            rows.map((row, index) => (
-              <tr key={index} className={index % 2 ? "bg-[#f4f7f8]" : "bg-white"}>
-                {row.map((cell, cellIndex) => (
-                  <td key={cellIndex} className="whitespace-nowrap px-3 py-2 text-[#123044]">
+          </thead>
+          <tbody>
+            {visible.length === 0 ? (
+              <tr>
+                <td className="px-3 py-6 text-muted" colSpan={headers.length}>
+                  No rows in this catchment.
+                </td>
+              </tr>
+            ) : (
+              visible.map((row, index) => (
+                <tr key={index} className={index % 2 ? "bg-[#f4f7f8]" : "bg-white"}>
+                  {row.map((cell, cellIndex) => (
+                    <td
+                      key={cellIndex}
+                      className={cn(
+                        "whitespace-nowrap px-3 py-2 text-[#123044]",
+                        numericSet.has(cellIndex) && "text-center tabular-nums",
+                        cell === "—" && "text-center text-[10px] text-[#9aa8b0]"
+                      )}
+                    >
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
+            {total ? (
+              <tr className="bg-[#5d6b73] text-white">
+                {total.map((cell, index) => (
+                  <td
+                    key={index}
+                    className={cn("whitespace-nowrap px-3 py-2 font-semibold", numericSet.has(index) && "text-center tabular-nums")}
+                  >
                     {cell}
                   </td>
                 ))}
               </tr>
-            ))
-          )}
-          {total ? (
-            <tr className="bg-[#5d6b73] text-white">
-              {total.map((cell, index) => (
-                <td key={index} className="whitespace-nowrap px-3 py-2 font-semibold">
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

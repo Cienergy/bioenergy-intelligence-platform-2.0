@@ -17,4 +17,4 @@ The Vite dev server serves the desk dataset and the agro and Bhuvan helpers unde
 - `data/Location Analysis - PAN India (Investor v5).xlsx`
 - `npm run data` rebuilds `server/data/*.js` from those workbooks.
 
-Screening IRR on the economics page uses ten equal EBITDA receipts. Tax, debt, and DSCR stay outside this model.
+Project economics reports post-tax project IRR, equity IRR, DSCR, payback, EBITDA, and capex from the editable assumptions. Harvest windows are in `data/feedstock-harvest-windows.csv` and still need state and district verification.

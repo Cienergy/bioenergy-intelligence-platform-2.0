@@ -27,7 +27,7 @@ export function OverviewPage() {
             onMouseEnter={() => ensureDataset()}
             className="flex min-h-[88px] flex-col rounded-2xl bg-[#008a76] p-4 text-white shadow-[0_10px_24px_rgba(0,72,112,0.12)] transition hover:bg-[#007866] sm:min-h-[148px]"
           >
-            <span className="text-xs font-semibold text-[#d7f6ef]">{mod.number}</span>
+            <span className="text-xs font-semibold text-[#d7f6ef]">{String(modules.indexOf(mod) + 1).padStart(2, "0")}</span>
             <span className="mt-3 text-lg font-semibold leading-snug">{mod.title}</span>
           </Link>
         ))}
