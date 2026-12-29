@@ -1,11 +1,11 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { cn } from "../lib/utils";
 
-export function PageHeading({ title, subtitle }: { title: string; subtitle: string }) {
+export function PageHeading({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <div className="mb-4">
       <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[#004870] md:text-[32px]">{title}</h1>
-      <p className="mt-1 text-sm text-[#5d7380]">{subtitle}</p>
+      {subtitle ? <p className="mt-1 text-sm text-[#5d7380]">{subtitle}</p> : null}
     </div>
   );
 }
@@ -50,14 +50,12 @@ export function ActionButton({
 export function KpiCard({
   value,
   label,
-  detail,
   tone = 0,
   active,
   onClick,
 }: {
   value: string;
   label: string;
-  detail?: string;
   tone?: number;
   active?: boolean;
   onClick?: () => void;
@@ -77,7 +75,6 @@ export function KpiCard({
     >
       <div className="text-base font-semibold leading-snug tabular-nums">{value}</div>
       <div className={cn("mt-1 text-xs", darkText ? "text-[#004870]/80" : "text-white/90")}>{label}</div>
-      {detail ? <div className={cn("mt-0.5 text-[11px]", darkText ? "text-[#004870]/70" : "text-white/75")}>{detail}</div> : null}
     </button>
   );
 }
@@ -155,14 +152,7 @@ export function DataTable({
             </tr>
           </thead>
           <tbody>
-            {visible.length === 0 ? (
-              <tr>
-                <td className="px-3 py-6 text-muted" colSpan={headers.length}>
-                  No rows in this catchment.
-                </td>
-              </tr>
-            ) : (
-              visible.map((row, index) => (
+            {visible.map((row, index) => (
                 <tr key={index} className={index % 2 ? "bg-[#f4f7f8]" : "bg-white"}>
                   {row.map((cell, cellIndex) => (
                     <td
@@ -177,8 +167,7 @@ export function DataTable({
                     </td>
                   ))}
                 </tr>
-              ))
-            )}
+              ))}
             {total ? (
               <tr className="bg-[#5d6b73] text-white">
                 {total.map((cell, index) => (
@@ -196,8 +185,4 @@ export function DataTable({
       </div>
     </div>
   );
-}
-
-export function NeedSite({ text }: { text: string }) {
-  return <div className="rounded-lg border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">{text}</div>;
 }

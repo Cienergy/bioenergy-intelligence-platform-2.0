@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ActionButton, FilterBar, FilterField, NeedSite, PageHeading, selectClass } from "../components/SiteFilters";
+import { ActionButton, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
 import { feedLabel } from "../lib/deskFormat";
 import { FEED_BY_ID, priceFor, stateCodeOf, type FeedId } from "../lib/feedCatalog";
@@ -35,9 +35,7 @@ export function EconomicsPage() {
   const { inventory } = useInventory();
   const { site, district, pool } = useSiteCatchment();
   const saved = usePlantCase();
-  const [ready, setReady] = useState(false);
   const [panel, setPanel] = useState<"assumptions" | "returns" | "sensitivity">("assumptions");
-  const [lever, setLever] = useState<"feed" | "capex" | "size">("feed");
   const [feedDelta, setFeedDelta] = useState(10);
   const [capexShift, setCapexShift] = useState(0);
   const [assumptions, setAssumptions] = useState<ReturnAssumptions>(DEFAULTS);
@@ -59,7 +57,7 @@ export function EconomicsPage() {
   );
 
   const cases = useMemo(() => {
-    if (!ready || !district || !mix.length) return null;
+    if (panel === "assumptions" || !district || !mix.length) return null;
     const design = designPlant({ product, mix, inv: pricedInventory, targetOutputTpd: target, stateCode: district.stateCode });
     const run = (central: boolean, stateOn: boolean): CaseView => {
       const finance = financePlant({
@@ -83,11 +81,11 @@ export function EconomicsPage() {
       };
     };
     return { design, plain: run(false, false), central: run(true, false), both: run(true, true) };
-  }, [ready, district, mix, product, pricedInventory, target, assumptions]);
+  }, [panel, district, mix, product, pricedInventory, target, assumptions]);
 
   const sensitivity = useMemo(() => {
-    if (!cases || !district) return [];
-    const sizes = lever === "size" ? [10, 12.5, 15, 17.5, 20] : [target];
+    if (panel !== "sensitivity" || !district || !mix.length) return [];
+    const sizes = [10, 12.5, 15, 17.5, 20];
     return sizes.map((size) => {
       const design = designPlant({ product, mix, inv: pricedInventory, targetOutputTpd: size, stateCode: district.stateCode });
       const finance = financePlant({
@@ -97,8 +95,8 @@ export function EconomicsPage() {
         govSupport: district.govSupport,
         inv: pricedInventory,
       });
-      const shift = lever === "capex" ? capexShift / 100 : 0;
-      const feedMove = lever === "feed" ? feedDelta / 100 : 0;
+      const shift = capexShift / 100;
+      const feedMove = feedDelta / 100;
       const irrAt = (feedFactor: number) => {
         const ebitda = finance.ebitdaLakh * assumptions.utilisationLater - finance.feedstockLakh * feedFactor;
         return projectReturns({
@@ -110,9 +108,9 @@ export function EconomicsPage() {
       };
       return { size, high: irrAt(feedMove), base: irrAt(0), low: irrAt(-feedMove) };
     });
-  }, [cases, district, product, mix, pricedInventory, assumptions, lever, feedDelta, capexShift, target]);
+  }, [panel, district, product, mix, pricedInventory, assumptions, feedDelta, capexShift]);
 
-  if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading the desk dataset…</div>;
+  if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
 
   const stateCode = stateCodeOf(site?.state, district?.stateCode);
@@ -130,14 +128,14 @@ export function EconomicsPage() {
       <PageHeading title="Project Economics" subtitle="Scenario-led economics with transparent assumptions and sensitivities" />
       <FilterBar>
         <FilterField label="State">
-          <div className={selectClass + " flex items-center"}>{site?.state || "Select a site first"}</div>
+          <div className={selectClass + " flex items-center"}>{site?.state || "—"}</div>
         </FilterField>
         <FilterField label="Plant capacity" className="max-w-[160px]">
           <div className={selectClass + " flex items-center"}>{fmt(target, 1)} TPD</div>
         </FilterField>
         <FilterField label="Feedstocks">
           <div className={selectClass + " flex items-center truncate"}>
-            {mix.map((line) => feedLabel(FEED_BY_ID[line.id as FeedId]?.label || line.id)).join(" + ") || "No mix yet"}
+            {mix.map((line) => feedLabel(FEED_BY_ID[line.id as FeedId]?.label || line.id)).join(" + ") || "—"}
           </div>
         </FilterField>
         {panel === "sensitivity" ? (
@@ -149,7 +147,6 @@ export function EconomicsPage() {
         ) : null}
         <ActionButton
           onClick={() => {
-            setReady(true);
             setPanel("returns");
           }}
           disabled={!site || !mix.length}
@@ -158,10 +155,10 @@ export function EconomicsPage() {
         </ActionButton>
       </FilterBar>
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className={cn("mb-4 flex flex-wrap gap-2", !site && "hidden")}>
         {([
           ["assumptions", "Assumptions"],
-          ["returns", "Returns and cost sheet"],
+          ["returns", "Returns"],
           ["sensitivity", "Sensitivity"],
         ] as const).map(([id, label]) => (
           <button
@@ -176,7 +173,7 @@ export function EconomicsPage() {
       </div>
 
       {!site ? (
-        <NeedSite text="Pin a site and create a plant design before calculating economics." />
+        null
       ) : panel === "assumptions" ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.2fr)]">
           <section className="rounded-lg bg-[#f4f6f7] p-4">
@@ -200,27 +197,31 @@ export function EconomicsPage() {
           </section>
           <section className="rounded-lg border border-line bg-white p-4">
             <div className="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5d6b73]">Operating and revenue assumptions</div>
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Operating details</div>
             <div className="grid gap-3 sm:grid-cols-2">
               <NumberField label="Plant operating life" suffix="Years" value={assumptions.lifeYears} onChange={(value) => setAssumption("lifeYears", value)} />
               <NumberField label="Construction period" suffix="Months" value={assumptions.constructionMonths} onChange={(value) => setAssumption("constructionMonths", value)} />
-              <NumberField label="Capacity utilisation Y1" suffix="%" value={Math.round(assumptions.utilisationY1 * 100)} onChange={(value) => setAssumption("utilisationY1", value / 100)} />
-              <NumberField label="Capacity utilisation Y2 onwards" suffix="%" value={Math.round(assumptions.utilisationLater * 100)} onChange={(value) => setAssumption("utilisationLater", value / 100)} />
-              <NumberField label="CBG price" suffix="INR/kg" value={cbgPrice} onChange={setCbgPrice} />
-              <NumberField label="FOM price" suffix="INR/kg" value={fomPrice} onChange={setFomPrice} />
+              <NumberField label="Capacity Utilization Y1" suffix="%" value={Math.round(assumptions.utilisationY1 * 100)} onChange={(value) => setAssumption("utilisationY1", value / 100)} />
+              <NumberField label="Capacity Utilization Y2 Onwards" suffix="%" value={Math.round(assumptions.utilisationLater * 100)} onChange={(value) => setAssumption("utilisationLater", value / 100)} />
+            </div>
+            <div className="mb-2 mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Ex-factory product pricing</div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <NumberField label="CBG" suffix="INR/ Kg" value={cbgPrice} onChange={setCbgPrice} />
+              <NumberField label="FOM" suffix="INR/ Kg" value={fomPrice} onChange={setFomPrice} />
             </div>
             <div className="mb-3 mt-5 text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5d6b73]">Financial assumptions</div>
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Financial details</div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <NumberField label="Debt share" suffix="%" value={Math.round(assumptions.debtShare * 100)} onChange={(value) => setAssumption("debtShare", value / 100)} />
+              <NumberField label="Debt: Equity Ratio" suffix="%" value={Math.round(assumptions.debtShare * 100)} onChange={(value) => setAssumption("debtShare", value / 100)} />
               <NumberField label="Interest rate on TL" suffix="%" value={Math.round(assumptions.interestRate * 100)} onChange={(value) => setAssumption("interestRate", value / 100)} />
               <NumberField label="Loan repayment tenure" suffix="Y" value={assumptions.tenureYears} onChange={(value) => setAssumption("tenureYears", value)} />
               <NumberField label="Corporate tax rate" suffix="%" value={Math.round(assumptions.taxRate * 100)} onChange={(value) => setAssumption("taxRate", value / 100)} />
               <NumberField label="Depreciation rate" suffix="%" value={Math.round(assumptions.depreciationRate * 100)} onChange={(value) => setAssumption("depreciationRate", value / 100)} />
             </div>
-            <p className="mt-3 text-xs text-muted">Feed prices are costs. Product prices are outputs. Weighted feed cost is shown per tonne after Calculate.</p>
           </section>
         </div>
       ) : !cases ? (
-        <NeedSite text="Calculate to read returns, the cost sheet, and sensitivity for this site." />
+        null
       ) : panel === "returns" ? (
         <div className="space-y-4">
           <div className="grid gap-3 lg:grid-cols-3">
@@ -252,51 +253,36 @@ export function EconomicsPage() {
                 ))}
               </tbody>
             </table>
-            <p className="px-3 py-2 text-xs text-muted">
-              Y1 figures use the design year. Returns apply {Math.round(assumptions.utilisationY1 * 100)}% utilisation in year 1 and {Math.round(assumptions.utilisationLater * 100)}% after that. Project IRR and equity IRR are post tax. DSCR is the lowest annual cover over the loan tenure.
-            </p>
           </section>
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[200px_minmax(0,1fr)]">
+        <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
           <aside className="rounded-lg border border-line bg-white p-3">
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Sensitivity levers</div>
-            {([
-              ["capex", "CAPEX / Subsidy"],
-              ["feed", "Feedstock Cost"],
-              ["size", "Plant Size"],
-            ] as const).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setLever(id)}
-                className={cn("mb-2 block w-full rounded-md px-3 py-2 text-left text-sm", lever === id ? "bg-[#e7f6f3] font-semibold text-navy" : "text-muted")}
-              >
-                {label}
-              </button>
-            ))}
-            {lever === "feed" ? (
-              <NumberField label="Feed cost move" suffix="%" value={feedDelta} onChange={setFeedDelta} />
-            ) : null}
-            {lever === "capex" ? (
-              <NumberField label="Capex from base" suffix="%" value={capexShift} onChange={setCapexShift} />
-            ) : null}
+            <div className="space-y-2">
+              <NumberField label="CAPEX / Subsidy" suffix="%" value={capexShift} onChange={setCapexShift} />
+              <NumberField label="Feedstock Cost" suffix="%" value={feedDelta} onChange={setFeedDelta} />
+              <div className="rounded-md bg-[#f7fafb] px-3 py-2 text-sm text-navy">Plant Size</div>
+            </div>
           </aside>
           <section className="overflow-auto rounded-lg border border-line bg-white">
             <div className="bg-[#5d6b73] px-4 py-2 text-center text-xs font-semibold uppercase tracking-[0.14em] text-white">Project IRR sensitivity</div>
+            <div className="px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-navy">
+              {capexShift === 0 ? "CAPEX base level" : `CAPEX ${capexShift > 0 ? "+" : ""}${capexShift}% from base`}
+            </div>
             <table className="min-w-full text-sm">
               <thead>
                 <tr className="bg-[#f4f7f8] text-xs uppercase tracking-wide text-muted">
-                  <th className="px-3 py-2 text-left">Plant size</th>
-                  <th className="px-3 py-2 text-center">Feed cost +{feedDelta}%</th>
-                  <th className="px-3 py-2 text-center">Base feed cost</th>
-                  <th className="px-3 py-2 text-center">Feed cost -{feedDelta}%</th>
+                  <th className="px-3 py-2 text-left">Plant Size (TPD)</th>
+                  <th className="px-3 py-2 text-center">+{feedDelta}%</th>
+                  <th className="px-3 py-2 text-center">Feedstock Cost Base case</th>
+                  <th className="px-3 py-2 text-center">-{feedDelta}%</th>
                 </tr>
               </thead>
               <tbody>
                 {sensitivity.map((row) => (
                   <tr key={row.size} className="border-t border-line">
-                    <td className="px-3 py-2 font-semibold text-navy">{row.size} TPD</td>
+                    <td className="px-3 py-2 font-semibold text-navy">{row.size}</td>
                     <td className="px-3 py-2 text-center tabular-nums">{pct(row.high)}</td>
                     <td className="px-3 py-2 text-center tabular-nums">{pct(row.base)}</td>
                     <td className="px-3 py-2 text-center tabular-nums">{pct(row.low)}</td>
@@ -304,7 +290,6 @@ export function EconomicsPage() {
                 ))}
               </tbody>
             </table>
-            <p className="px-3 py-2 text-xs text-muted">Sensitivity uses the no-subsidy case. Capex lever shifts capital cost by the entered percent from base.</p>
           </section>
         </div>
       )}

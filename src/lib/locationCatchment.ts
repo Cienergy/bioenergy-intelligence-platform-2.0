@@ -50,6 +50,7 @@ export type LocationCatchment = {
   napierKtpa: number;
   soybeanKtpa: number;
   bagasseKtpa: number;
+  pressMudKtpa: number;
   industrialKtpa: number;
   crops: CropLine[];
   topCrop: CropLine | null;
@@ -148,6 +149,8 @@ export function buildLocationCatchment(opts: {
   let napierT = 0;
   let totalT = 0;
   let cropProdT = 0;
+  let mustardT = 0;
+  let tehsilPressMudT = 0;
 
   for (const t of inRadius) {
     riceT += t.riceT || 0;
@@ -161,6 +164,8 @@ export function buildLocationCatchment(opts: {
     napierT += t.napierT || 0;
     totalT += t.totalSurplusT || 0;
     cropProdT += t.cropProductionT || 0;
+    mustardT += t.mustardT || 0;
+    tehsilPressMudT += t.pressMudT || 0;
     if (t.district) hitKeys.add(districtKey(t.state, t.district));
     hitTalukaKeys.add(
       `${normalizeStateName(t.state)}|${(t.district || "").toLowerCase()}|${(t.taluka || "").toLowerCase()}`
@@ -181,7 +186,7 @@ export function buildLocationCatchment(opts: {
   const plantsIn: CatchmentPlant[] = [];
   for (const p of plants) {
     if (!p.district) continue;
-    const placed = placePlant(p, center, talukas, districts);
+    const placed = placePlant(p, center);
     if (!placed || placed.distanceKm > R) continue;
     plantsIn.push({
       ...p,
@@ -218,12 +223,13 @@ export function buildLocationCatchment(opts: {
     { id: "sugarcane", label: "Sugarcane / cane trash", ktpa: ktpa(caneT), share: 0 },
     { id: "cotton", label: "Cotton stalk", ktpa: ktpa(cottonT), share: 0 },
     { id: "soybean", label: "Soybean residue", ktpa: ktpa(soybeanT), share: 0 },
+    { id: "mustard", label: "Mustard stalk", ktpa: ktpa(mustardT), share: 0 },
   ]
     .map((c) => ({ ...c, share: totalSurplusKtpa > 0 ? c.ktpa / totalSurplusKtpa : 0 }))
     .sort((a, b) => b.ktpa - a.ktpa);
 
   const topCrop = cropLines.find((c) => c.ktpa > 0) || null;
-  const fieldCropKtpa = ktpa(riceT + wheatT + maizeT + cottonT);
+  const fieldCropKtpa = ktpa(riceT + wheatT + maizeT + cottonT + mustardT);
   const caneKtpa = ktpa(caneT);
   const sawdustKtpa = ktpa(sawdustT);
   const mswKtpa = ktpa(mswT);
@@ -327,6 +333,7 @@ export function buildLocationCatchment(opts: {
     napierKtpa,
     soybeanKtpa,
     bagasseKtpa,
+    pressMudKtpa: ktpa(tehsilPressMudT + millIn.reduce((s, m) => s + (m.pressMudT || 0), 0)),
     industrialKtpa,
     crops: cropLines,
     topCrop,

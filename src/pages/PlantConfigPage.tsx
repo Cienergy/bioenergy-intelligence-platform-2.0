@@ -1,30 +1,51 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { ActionButton, FilterBar, FilterField, NeedSite, PageHeading, selectClass } from "../components/SiteFilters";
+import { ActionButton, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
 import { feedLabel } from "../lib/deskFormat";
 import { FEED_BY_ID, priceFor, stateCodeOf, type FeedId } from "../lib/feedCatalog";
 import { rankFeeds } from "../lib/feedRank";
 import { harvestWindow } from "../lib/feedSeason";
-import { designPlant, type MixLine, type ProductKind } from "../lib/plantDesign";
+import { type MixLine, type ProductKind } from "../lib/plantDesign";
 import { useInventory } from "../lib/plantInventory";
-import { savePlantCase, usePlantCase } from "../lib/plantCase";
-import { siteKey } from "../lib/SiteContext";
+import { savePlantCase } from "../lib/plantCase";
+import { siteKey, useSite } from "../lib/SiteContext";
+import { defaultTaluka, talukasForDistrict } from "../lib/talukaSelect";
+import { findDistrictInState, matchesState, type Taluka } from "../lib/types";
 import { useSiteCatchment } from "../lib/useSiteCatchment";
 import { cn, fmt } from "../lib/utils";
 
+const RADII = [25, 40, 50, 60, 75, 100];
 const SIZES = [5, 10, 12.5, 15, 20, 25];
 const STEPS = [
-  { id: "feed", label: "Feed configuration" },
-  { id: "plant", label: "Plant configuration" },
-  { id: "product", label: "Product configuration" },
+  { id: "feed", label: "Select Feed Configuration" },
+  { id: "plant", label: "Select Plant Configuration" },
+  { id: "product", label: "Select Product Configuration" },
 ] as const;
 
 export function PlantConfigPage() {
   const { mode, loading, error, data } = useData();
   const { inventory } = useInventory();
   const { site, district, catchment, pool } = useSiteCatchment();
-  const saved = usePlantCase();
+  const { replaceSite, setRadius } = useSite();
+  const [draftState, setDraftState] = useState<string | null>(null);
+  const [draftRadius, setDraftRadius] = useState(60);
+  const states = useMemo(() => [...new Set((data?.districts || []).map((d) => d.state).filter(Boolean) as string[])].sort(), [data]);
+  const state = draftState ?? district?.state ?? (states.includes("Uttar Pradesh") ? "Uttar Pradesh" : states[0] || "");
+  const chosenDistrict = draftState == null ? district?.district || "" : "";
+  const radiusKm = site?.radiusKm ?? draftRadius;
+  const districts = useMemo(
+    () => (data?.districts || []).filter((d) => matchesState(d.state, state) && d.district).sort((a, b) => (a.district || "").localeCompare(b.district || "")),
+    [data, state]
+  );
+  const tehsils = useMemo(() => (data ? talukasForDistrict(data.talukas || [], data.districts, state, chosenDistrict) : []), [data, state, chosenDistrict]);
+  const choose = (name: string, tehsil?: Taluka) => {
+    if (!data) return;
+    const host = findDistrictInState(data.districts, state, name);
+    const row = tehsil || defaultTaluka(data.talukas || [], data.districts, host);
+    if (!host || row?.lat == null || row.lon == null) return;
+    setDraftState(null);
+    replaceSite({ state, district: name, taluka: row.taluka || undefined, lat: row.lat, lon: row.lon, radiusKm, label: row.taluka || name, source: "location" });
+  };
   const key = siteKey(site);
   const product: ProductKind = mode === "pellet" ? "pellet" : "cbg";
   const available = pool.filter((row) => row.availableKtpa > 0 && (product === "cbg" ? FEED_BY_ID[row.id].cbg : FEED_BY_ID[row.id].pellet));
@@ -37,7 +58,6 @@ export function PlantConfigPage() {
   const [feeds, setFeeds] = useState<FeedId[]>([]);
   const [shares, setShares] = useState<number[]>([40, 40, 20]);
   const [target, setTarget] = useState(product === "cbg" ? 20 : 20);
-  const [designed, setDesigned] = useState(false);
   const [step, setStep] = useState<(typeof STEPS)[number]["id"]>("feed");
   const [pretreat, setPretreat] = useState("Shredder + Hammer");
   const [shredder, setShredder] = useState("Primov");
@@ -54,7 +74,6 @@ export function PlantConfigPage() {
   useEffect(() => {
     const top = ranked.slice(0, 3).map((row) => row.id);
     setFeeds(top);
-    setDesigned(false);
   }, [key, product, ranked.map((row) => row.id).join("|")]);
 
   const mix: MixLine[] = useMemo(() => {
@@ -65,11 +84,6 @@ export function PlantConfigPage() {
       return { id, useKtpa: Math.max(0, (row?.availableKtpa || 0) * share) };
     });
   }, [feeds, shares, available]);
-
-  const design = useMemo(() => {
-    if (!district || !mix.length || !designed) return null;
-    return designPlant({ product, mix, inv: inventory, targetOutputTpd: target, stateCode: district.stateCode });
-  }, [district, mix, designed, product, inventory, target]);
 
   const createDesign = () => {
     if (!site || !mix.length) return;
@@ -82,11 +96,10 @@ export function PlantConfigPage() {
       targetOutputTpd: target,
       poolAvail: Object.fromEntries(pool.map((row) => [row.id, row.availableKtpa])),
     });
-    setDesigned(true);
-    setStep("plant");
+    setStep((current) => (current === "feed" ? "plant" : current));
   };
 
-  if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading the desk dataset…</div>;
+  if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
 
   const topFeeds = ranked.slice(0, 3);
@@ -97,24 +110,34 @@ export function PlantConfigPage() {
       <PageHeading title="Plant Configuration" subtitle="Select process configurations against feedstock and operating conditions" />
       <FilterBar>
         <FilterField label="State">
-          <div className={selectClass + " flex items-center"}>{site?.state || "Uttar Pradesh"}</div>
+          <select className={selectClass} value={state} onChange={(e) => setDraftState(e.target.value)}>
+            {states.map((name) => <option key={name}>{name}</option>)}
+          </select>
         </FilterField>
         <FilterField label="District">
-          <div className={selectClass + " flex items-center"}>{site?.district || "Select District"}</div>
+          <select className={selectClass} value={chosenDistrict} onChange={(e) => choose(e.target.value)}>
+            <option value="">Select District</option>
+            {districts.map((row) => <option key={row.district}>{row.district}</option>)}
+          </select>
         </FilterField>
         <FilterField label="Tehsil">
-          <div className={selectClass + " flex items-center"}>{site?.taluka || site?.label || "Select Tehsil"}</div>
+          <select className={selectClass} value={chosenDistrict ? site?.taluka || "" : ""} onChange={(e) => choose(chosenDistrict, tehsils.find((row) => row.taluka === e.target.value))}>
+            <option value="">Select Tehsil</option>
+            {tehsils.map((row) => <option key={row.taluka}>{row.taluka}</option>)}
+          </select>
         </FilterField>
         <FilterField label="Feedstock radius" className="max-w-[140px]">
-          <div className={selectClass + " flex items-center"}>{site ? `${site.radiusKm} Km` : "Km"}</div>
+          <select className={selectClass} value={String(radiusKm)} onChange={(e) => (site ? setRadius(Number(e.target.value)) : setDraftRadius(Number(e.target.value)))}>
+            {RADII.map((km) => <option key={km} value={km}>{km} Km</option>)}
+          </select>
         </FilterField>
-        <ActionButton onClick={createDesign} disabled={!site || !feeds.length}>
+        <ActionButton onClick={createDesign} disabled={!site || !chosenDistrict || !feeds.length}>
           Create Design
         </ActionButton>
       </FilterBar>
 
-      {!site || !catchment ? (
-        <NeedSite text="Run a feedstock assessment or pick a scored site before creating a design." />
+      {!site || !catchment || !chosenDistrict ? (
+        null
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(260px,0.85fr)_minmax(0,1.15fr)]">
           <section className="rounded-lg border border-line bg-[#f7f9fa] p-4">
@@ -134,15 +157,11 @@ export function PlantConfigPage() {
                 );
               })}
             </div>
-            <div className="mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Top 3 crops</div>
-            <p className="mt-1 text-xs text-muted">
-              Ranked on yield, landed price, moisture, shredding, and harvest window. GCV is not in the current workbook.
-            </p>
-            <div className="mt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Energy crop suitability</div>
+            <div className="mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Energy crop suitability</div>
             <div className="mt-2 flex gap-2">
               <div className="rounded-md bg-[#00a78e] px-3 py-2 text-sm font-semibold text-white">Napier Grass</div>
               <div className="rounded-md border border-line bg-white px-3 py-2 text-sm font-semibold text-navy">
-                {(catchment.napierKtpa || 0) > 0 ? "High" : "Check"}
+                {district?.energyCropSuitability || ((catchment.napierKtpa || 0) > 0 ? "High" : "—")}
               </div>
             </div>
             <div className="mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Product demand</div>
@@ -151,19 +170,16 @@ export function PlantConfigPage() {
               <div className="rounded-md border border-line bg-white px-3 py-2 text-sm font-semibold text-navy">{demandBand}</div>
               <div className="rounded-md border border-line bg-white px-3 py-2 text-sm font-semibold text-navy">{fmt(catchment.demandTpd, 1)} TPD</div>
             </div>
-            <p className="mt-3 text-xs text-muted">
-              {site.label}, {site.district}, {site.state} · {site.radiusKm} km catchment
-            </p>
           </section>
 
           <section className="rounded-lg border border-line bg-white p-4">
-            <div className="mb-3 flex flex-wrap gap-2">
+            <div className="mb-3 flex flex-wrap">
               {STEPS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setStep(item.id)}
-                  className={cn("rounded-md px-3 py-1.5 text-xs font-semibold", step === item.id ? "bg-[#004870] text-white" : "bg-[#eef2f4] text-[#5d6b73]")}
+                  className={cn("flex-1 px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.08em]", step === item.id ? "bg-[#004870] text-white" : "bg-[#eef2f4] text-[#5d6b73]")}
                 >
                   {item.label}
                 </button>
@@ -172,7 +188,7 @@ export function PlantConfigPage() {
 
             {step === "feed" ? (
               <div>
-                <div className="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5d6b73]">Select feed configuration</div>
+                <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Select plant size</div>
                 <div className="mb-4 flex flex-wrap items-end gap-2">
                   <div className="rounded-md bg-[#004870] px-3 py-2 text-sm font-semibold text-white">{product === "cbg" ? "CBG Plant" : "Pellet Plant"}</div>
                   <label className="text-xs text-muted">
@@ -186,7 +202,11 @@ export function PlantConfigPage() {
                 </div>
                 <div className="space-y-3">
                   {[0, 1, 2].map((index) => (
-                    <div key={index} className="grid gap-2 sm:grid-cols-[1.2fr_0.5fr_0.7fr_0.6fr]">
+                    <div key={index} className="grid grid-cols-[1.4fr_0.6fr_0.8fr_0.7fr] items-end gap-2">
+                      <div className="text-[10px] font-semibold text-muted">Feedstock {index + 1}</div>
+                      <div className="text-center text-[10px] font-semibold text-muted">% O/p</div>
+                      <div className="text-center text-[10px] font-semibold text-muted">{index === 0 ? "Landed Price INR/ MT" : ""}</div>
+                      <div className="text-center text-[10px] font-semibold text-muted">{index === 0 ? "% Moisture" : ""}</div>
                       <select
                         className={selectClass}
                         value={feeds[index] || ""}
@@ -223,16 +243,15 @@ export function PlantConfigPage() {
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-xs text-muted">Landed price INR/MT and moisture. Harvest windows are on the left.</p>
               </div>
             ) : null}
 
             {step === "plant" ? (
               <div className="space-y-4">
                 <ConfigRow label="Pre-treatment" value={pretreat} options={["Shredder + Hammer", "Shredder", "Extruder"]} onChange={setPretreat} extras={[
-                  ["Shredder OEM", shredder, ["Primov", "Vendor table pending"], setShredder],
-                  ["Hammer OEM", hammer, ["Hi-Tech", "Vendor table pending"], setHammer],
-                  ["Extruder OEM", extruder, ["Steer", "Vendor table pending"], setExtruder],
+                  ["Shredder OEM", shredder, ["Primov"], setShredder],
+                  ["Hammer OEM", hammer, ["Hi-Tech"], setHammer],
+                  ["Extruder OEM", extruder, ["Steer"], setExtruder],
                 ]} />
                 <ConfigRow label="Anaerobic digestor" value={digester} options={["Digestor + Hydrolyser Tank", "Digestor"]} onChange={setDigester} extras={[
                   ["Digester material", material, ["RCC", "Steel"], setMaterial],
@@ -240,25 +259,27 @@ export function PlantConfigPage() {
                   ["Digester temp.", temp, ["40° C", "55° C"], setTemp],
                 ]} />
                 <ConfigRow label="Biogas upgradation" value={upgrade} options={["Membrane Technology", "VPSA", "Water scrubbing"]} onChange={setUpgrade} extras={[
-                  ["CH4 purity", "97.5%", ["97.5%"], () => undefined],
-                  ["H2S removal", "98%", ["98%"], () => undefined],
+                  ["% CH4 Purity", "97.5%", ["97.5%"], () => undefined],
+                  ["H2S Removal %", "98%", ["98%"], () => undefined],
                 ]} />
                 <ConfigRow label="Solid-liquid separation" value="Screw Press + Decanter" options={["Screw Press + Decanter"]} onChange={() => undefined} extras={[
-                  ["Screw press eff.", "35%", ["35%"], () => undefined],
-                  ["Decanter eff.", "60%", ["60%"], () => undefined],
+                  ["Screw Press Eff. %", "35%", ["35%"], () => undefined],
+                  ["Decanter % Eff.", "60%", ["60%"], () => undefined],
                 ]} />
-                <p className="text-xs text-muted">Vendor rated capacity, actual capacity, hours, and cost will fill from the equipment table when that sheet is added. Thermophilic and GFS digester data are still to be registered.</p>
               </div>
             ) : null}
 
             {step === "product" ? (
               <div className="space-y-4">
+                <div>
+                <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">CBG Pipeline</div>
                 <div className="grid gap-2 sm:grid-cols-3">
-                  <div className="rounded-md bg-[#00a78e] px-3 py-2 text-sm font-semibold text-white">Available in vicinity</div>
-                  <div className="rounded-md border border-line px-3 py-2 text-sm text-navy">Distance from plant</div>
+                  <div className="rounded-md bg-[#00a78e] px-3 py-2 text-sm font-semibold text-white">{catchment.pipelineOk ? "Available in Vicinity" : "—"}</div>
+                  <div className="rounded-md border border-line px-3 py-2 text-sm text-navy">Distance from Plant</div>
                   <div className="rounded-md bg-[#8fd14f] px-3 py-2 text-center text-sm font-semibold text-[#123044]">
                     {catchment.pipelineKm == null ? "—" : `${fmt(catchment.pipelineKm, 0)} Km`}
                   </div>
+                </div>
                 </div>
                 <ConfigRow label="CBG sale mode" value={saleMode} options={["Pipeline Injection", "Cascade"]} onChange={setSaleMode} extras={[
                   ["One way distance", catchment.pipelineKm == null ? "—" : `${fmt(catchment.pipelineKm, 0)} Km`, [], () => undefined],
@@ -275,18 +296,6 @@ export function PlantConfigPage() {
               </div>
             ) : null}
 
-            {design ? (
-              <div className="mt-5 border-t border-line pt-4 text-sm text-navy">
-                <div className="font-semibold">{design.route} · {fmt(design.outputTpd, 1)} {design.outputUnit} · feed {fmt(design.feedTpd, 1)} TPD</div>
-                <div className="mt-2 flex gap-3">
-                  <Link to="/economics" className="font-semibold text-leaf">Open project economics</Link>
-                  <Link to="/inventory" className="font-semibold text-navy">Inventory and settings</Link>
-                </div>
-                {saved?.siteKey === key ? <p className="mt-1 text-xs text-muted">This design is saved for the active site.</p> : null}
-              </div>
-            ) : (
-              <p className="mt-4 text-sm text-muted">Set the feed shares and create the design.</p>
-            )}
           </section>
         </div>
       )}

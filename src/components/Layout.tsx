@@ -38,7 +38,7 @@ export function Layout() {
               Pellets
             </button>
           </div>
-          <span className="hidden text-xs text-[#9aa8b0] md:inline">Platform concept · MVP shell</span>
+          {active?.id === "feedstock" ? <span className="hidden text-xs text-[#9aa8b0] md:inline">Platform concept | MVP shell</span> : null}
         </div>
       </header>
 

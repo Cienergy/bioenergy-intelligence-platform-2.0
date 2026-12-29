@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ActionButton, FilterBar, FilterField, NeedSite, PageHeading, selectClass } from "../components/SiteFilters";
+import { ActionButton, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
 import { carbonForPlant } from "../lib/plantCarbon";
 import { useData } from "../lib/DataContext";
 import { defaultMix, designPlant } from "../lib/plantDesign";
@@ -31,28 +31,26 @@ export function CarbonMrvPage() {
     return carbonForPlant(design, site.radiusKm);
   }, [ready, site, district, mix, product, inventory, target]);
 
-  if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading the desk dataset…</div>;
+  if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
 
   return (
     <div>
-      <PageHeading title="Carbon & MRV" subtitle="Baseline emissions, project emissions, and credits for the selected plant" />
+      <PageHeading title="Carbon & MRV" />
       <FilterBar>
-        <FilterField label="Active site">
-          <div className={selectClass + " flex items-center"}>{site ? `${site.label}, ${site.district}` : "No site pinned"}</div>
+        <FilterField label="Tehsil">
+          <div className={selectClass + " flex items-center"}>{site ? `${site.label}, ${site.district}` : "—"}</div>
         </FilterField>
         <FilterField label="Plant capacity" className="max-w-[160px]">
           <div className={selectClass + " flex items-center"}>{fmt(target, 1)} TPD</div>
         </FilterField>
         <ActionButton onClick={() => setReady(true)} disabled={!site || !mix.length}>
-          Calculate credits
+          Calculate
         </ActionButton>
       </FilterBar>
 
-      {!site ? (
-        <NeedSite text="Pin a site before calculating carbon credits." />
-      ) : !result ? (
-        <NeedSite text="Calculate credits for the active plant case." />
+      {!result ? (
+        null
       ) : (
         <div className="space-y-4">
           <div className="grid gap-3 md:grid-cols-4">
@@ -98,13 +96,6 @@ export function CarbonMrvPage() {
               </ul>
             </section>
           </div>
-          {result.notes.length ? (
-            <ul className="list-disc space-y-1 pl-5 text-xs text-muted">
-              {result.notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          ) : null}
         </div>
       )}
     </div>

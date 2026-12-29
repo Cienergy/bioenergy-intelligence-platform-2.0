@@ -6,7 +6,6 @@ import {
   FilterBar,
   FilterField,
   KpiCard,
-  NeedSite,
   PageHeading,
   selectClass,
 } from "../components/SiteFilters";
@@ -41,10 +40,11 @@ function plantFeedTpd(plant: { feedstockTpd: number | null; capacityTpd: number 
 
 export function FeedstockPage() {
   const { data, params, mode, loading, error } = useData();
-  const { pinSite } = useSite();
+  const { pinSite, site } = useSite();
   const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState<View>("map");
-  const [includeConstruction, setIncludeConstruction] = useState(false);
+  const [constructionChoice, setIncludeConstruction] = useState(false);
+  const includeConstruction = mode === "cbg" && constructionChoice;
   const [pipelineName, setPipelineName] = useState("");
 
   const states = useMemo(() => {
@@ -52,10 +52,13 @@ export function FeedstockPage() {
     return [...names].sort((a, b) => a.localeCompare(b));
   }, [data]);
 
-  const state = searchParams.get("state") || (states.includes("Uttar Pradesh") ? "Uttar Pradesh" : states[0] || "");
-  const district = searchParams.get("district") || "";
-  const tehsil = searchParams.get("taluka") || "";
-  const radiusKm = Number(searchParams.get("radius") || 60) || 60;
+  // Returning through the sidebar restores the active site.
+  const restored = site && !searchParams.get("state") && !searchParams.get("district") ? site : null;
+  const restoredDistrict = restored && data ? findDistrictInState(data.districts, restored.state, restored.district) : null;
+  const state = searchParams.get("state") || restoredDistrict?.state || (states.includes("Uttar Pradesh") ? "Uttar Pradesh" : states[0] || "");
+  const district = searchParams.get("district") || restoredDistrict?.district || "";
+  const tehsil = searchParams.get("taluka") || (restoredDistrict ? restored?.taluka : "") || "";
+  const radiusKm = Number(searchParams.get("radius") || restored?.radiusKm || 60) || 60;
 
   const districts = useMemo(
     () => (data?.districts || []).filter((d) => matchesState(d.state, state) && d.district).sort((a, b) => (a.district || "").localeCompare(b.district || "")),
@@ -66,9 +69,9 @@ export function FeedstockPage() {
     [data, state, district]
   );
 
-  const assessed = Boolean(searchParams.get("lat") && searchParams.get("lon") && district);
-  const lat = Number(searchParams.get("lat"));
-  const lon = Number(searchParams.get("lon"));
+  const assessed = Boolean((restoredDistrict || (searchParams.get("lat") && searchParams.get("lon"))) && district);
+  const lat = restoredDistrict && restored ? restored.lat : Number(searchParams.get("lat"));
+  const lon = restoredDistrict && restored ? restored.lon : Number(searchParams.get("lon"));
 
   const host = data && district ? findDistrictInState(data.districts, state, district) : null;
   const catchment = useMemo(() => {
@@ -100,6 +103,11 @@ export function FeedstockPage() {
 
   const setParam = (patch: Record<string, string>) => {
     const next = new URLSearchParams(searchParams);
+    if (restoredDistrict && restored) {
+      next.set("radius", String(radiusKm));
+      next.set("lat", String(restored.lat));
+      next.set("lon", String(restored.lon));
+    }
     for (const [key, value] of Object.entries(patch)) {
       if (value) next.set(key, value);
       else next.delete(key);
@@ -137,7 +145,7 @@ export function FeedstockPage() {
     setView("map");
   };
 
-  if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading the desk dataset…</div>;
+  if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
 
   const countedPlants = catchment?.plants.filter((plant) => countsTowardDemand(plant.status, includeConstruction)) ?? [];
@@ -149,9 +157,7 @@ export function FeedstockPage() {
   const biomassMt = catchment ? catchment.totalSurplusKtpa * 1000 : 0;
   const demandMt =
     cbgShown.reduce((sum, plant) => sum + plantFeedTpd(plant), 0) * 340 + pelletTpd * 300;
-  const pressMudT = catchment?.mills.reduce((sum, mill) => sum + (mill.pressMudT || 0), 0) ?? 0;
-  const scopeLabel = includeConstruction ? "Operational and under construction" : "Operational";
-  const selectedPipeline = pipelines.find((pipe) => pipe.name === pipelineName) || null;
+  const selectedPipeline = pipelines.find((pipe) => pipe.name === (pipelineName || host?.pipelineName)) || null;
   const cngDemand = host ? (host.grossTpdCng || 0) * 0.03 : 0;
   const pngDemand = host ? (host.pngHh || 0) * 0.000335 * 0.03 : 0;
 
@@ -200,24 +206,26 @@ export function FeedstockPage() {
             ))}
           </select>
         </FilterField>
+        {mode === "cbg" ? (
         <FilterField label="Plant status" className="max-w-[240px]">
           <select className={selectClass} value={includeConstruction ? "construction" : "operational"} onChange={(e) => setIncludeConstruction(e.target.value === "construction")}>
             <option value="operational">Operational</option>
             <option value="construction">Operational + under construction</option>
           </select>
         </FilterField>
+        ) : null}
         <ActionButton onClick={runAssessment} disabled={!district}>
           Run assessment
         </ActionButton>
       </FilterBar>
 
       {!catchment ? (
-        <NeedSite text="Choose a district and run the assessment to read the catchment." />
+        null
       ) : (
         <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
           <div className="flex flex-col gap-2">
             <KpiCard tone={0} active={view === "biomass"} value={`${fmt(biomassMt, 0)} MT`} label="Available Biomass In Catchment" onClick={() => setView("biomass")} />
-            <KpiCard tone={1} active={view === "map"} value={`${fmt(demandMt, 0)} MT`} label="Aggregate Competitive Demand" detail={scopeLabel} onClick={() => setView("map")} />
+            <KpiCard tone={1} active={view === "map"} value={`${fmt(demandMt, 0)} MT`} label="Aggregate Competitive Demand" onClick={() => setView("map")} />
             <KpiCard
               tone={2}
               active={view === "cbg"}
@@ -259,9 +267,6 @@ export function FeedstockPage() {
                     />
                   </Suspense>
                 </div>
-                <p className="mt-2 text-xs text-muted">
-                  Site pin {tehsil || district}, {district}. Catchment {radiusKm} km. Distance is measured from this pin.
-                </p>
               </div>
             ) : null}
 
@@ -271,13 +276,13 @@ export function FeedstockPage() {
                 <DataTable
                   filterable
                   numeric={[2, 3, 4, 5, 6, 7, 8, 9, 10]}
-                  headers={["District", "Tehsil", "Km", "Total tehsil MT", "Press mud", "Rice/Paddy Straw", "Cane trash", "Maize stover", "Wheat stalk", "Bagasse", "Soya stalk"]}
+                  headers={["District", "Tehsil", "Km", "Total Tehsil", "Press Mud", "Rice/Paddy Straw", "Cane Trash", "Maize Stover", "Wheat Stalk", "Bagasse", "Soya Stalk"]}
                   rows={catchment.talukas.map((row) => [
                     row.district || "—",
                     row.taluka || "—",
                     km(row.distanceKm),
                     qty(row.totalSurplusT || 0, 0),
-                    "—",
+                    qty(row.pressMudT, 0),
                     qty(row.riceT || 0, 0),
                     qty(row.sugarcaneT || 0, 0),
                     qty(row.maizeT || 0, 0),
@@ -290,7 +295,7 @@ export function FeedstockPage() {
                     "",
                     "",
                     qty(catchment.totalSurplusKtpa * 1000, 0),
-                    qty(pressMudT, 0),
+                    qty(catchment.pressMudKtpa * 1000, 0),
                     qty((catchment.crops.find((c) => c.id === "rice")?.ktpa || 0) * 1000, 0),
                     qty(catchment.caneKtpa * 1000, 0),
                     qty((catchment.crops.find((c) => c.id === "maize")?.ktpa || 0) * 1000, 0),
@@ -305,15 +310,12 @@ export function FeedstockPage() {
             {view === "cbg" ? (
               <div>
                 <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7b8d97]">CBG plants in catchment</div>
-                <p className="mb-2 text-xs text-muted">
-                  Totals use {scopeLabel.toLowerCase()} plants. Yet to start projects stay in the list and are left out of the totals. Kilometres use the plant tehsil or district centroid, because plant coordinates are not in the workbook.
-                </p>
                 <DataTable
                   filterable
                   numeric={[2, 3]}
-                  headers={["District", "Tehsil", "Km", "Plant TPD", "Status", "Owner", "Owner group"]}
+                  headers={["District", "Tehsil", "Km", "Plant TPD", "Status", "Owner", "Owner Group"]}
                   rows={plantRows.map((plant) => [
-                    plant.district || "—",
+                    shortName(plant.district),
                     plant.block ? shortName(plant.block) : "—",
                     km(plant.distanceKm),
                     qty(plant.capacityTpd, 1),
@@ -321,7 +323,7 @@ export function FeedstockPage() {
                     shortName(plant.plantName),
                     ownerName(plant.plantName, plant.entityName) === shortName(plant.plantName) ? "—" : ownerName(plant.plantName, plant.entityName),
                   ])}
-                  total={["Total", "", "", qty(cbgTpd, 1), `${cbgShown.length} counted`, "", ""]}
+                  total={["Total", "", "", qty(cbgTpd, 1), "", "", ""]}
                 />
               </div>
             ) : null}
@@ -332,7 +334,7 @@ export function FeedstockPage() {
                 <DataTable
                   filterable
                   numeric={[2, 3]}
-                  headers={["District", "Tehsil", "Km", "Plant TPD", "Status", "Owner", "Owner group"]}
+                  headers={["District", "Tehsil", "Km", "Plant TPD", "Status", "Owner", "Owner Group"]}
                   rows={catchment.pellets.map((plant) => [
                     plant.district || "—",
                     plant.taluka || "—",
@@ -342,47 +344,44 @@ export function FeedstockPage() {
                     shortName(plant.company),
                     shortName(plant.products),
                   ])}
-                  total={["Total", "", "", qty(pelletTpd, 1), `${pelletOps.length} operating`, "", ""]}
+                  total={["Total", "", "", qty(pelletTpd, 1), "", "", ""]}
                 />
               </div>
             ) : null}
 
             {view === "gas" ? (
               <div className="rounded-lg border border-line bg-white p-5">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7b8d97]">Natural gas demand and pipeline</div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7b8d97]">Natural gas demand in the region</div>
                 <dl className="mt-4 grid gap-3 sm:grid-cols-2">
                   <div>
-                    <dt className="text-xs text-muted">Host district CBG demand</dt>
+                    <dt className="text-xs text-muted">District CBG Demand</dt>
                     <dd className="text-xl font-semibold text-navy">{fmt(catchment.demandTpd, 1)} TPD</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted">Catchment CBG demand</dt>
+                    <dt className="text-xs text-muted">Catchment CBG Demand</dt>
                     <dd className="text-xl font-semibold text-navy">{fmt(catchment.regionDemandTpd, 1)} TPD</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted">CNG at 3%</dt>
+                    <dt className="text-xs text-muted">CNG (3%)</dt>
                     <dd className="text-xl font-semibold text-navy">{fmt(cngDemand, 1)} TPD</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted">PNG households at 3%</dt>
+                    <dt className="text-xs text-muted">PNG (3%)</dt>
                     <dd className="text-xl font-semibold text-navy">{fmt(pngDemand, 1)} TPD</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted">CNG stations</dt>
+                    <dt className="text-xs text-muted">CNG ROs</dt>
                     <dd className="text-xl font-semibold text-navy">{fmt(host?.cngStations ?? 0, 0)}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted">Host pipeline distance</dt>
+                    <dt className="text-xs text-muted">Pipeline Distance</dt>
                     <dd className="text-xl font-semibold text-navy">{catchment.pipelineKm == null ? "—" : `${fmt(catchment.pipelineKm, 0)} km`}</dd>
                   </div>
                 </dl>
-                <p className="mt-3 text-xs text-muted">
-                  Host demand is CNG gross TPD × 3% plus PNG household use × 3%. The pipeline distance is the host-district figure from the workbook. The selected pin stays on the map.
-                </p>
                 <label className="mt-4 block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7b8d97]">
                   Pipeline
-                  <select className={`${selectClass} mt-1`} value={pipelineName} onChange={(e) => setPipelineName(e.target.value)}>
-                    <option value="">Select pipeline</option>
+                  <select className={`${selectClass} mt-1`} value={pipelineName || host?.pipelineName || ""} onChange={(e) => setPipelineName(e.target.value)}>
+                    <option value="">Select Pipeline</option>
                     {pipelines.map((pipe) => (
                       <option key={`${pipe.entity}-${pipe.name}`} value={pipe.name || ""}>
                         {pipe.name}
@@ -395,11 +394,6 @@ export function FeedstockPage() {
                     <div className="font-semibold">{selectedPipeline.name}</div>
                     <div className="text-xs text-muted">
                       {selectedPipeline.entity || "—"} · {selectedPipeline.status || "—"} · {selectedPipeline.operatingKm == null ? "—" : `${fmt(selectedPipeline.operatingKm, 0)} km operating`}
-                    </div>
-                    <div className="mt-1 text-xs">
-                      {selectedPipeline.name === host?.pipelineName
-                        ? `Nearest recorded pipeline for ${district}. Distance from the host district is ${catchment.pipelineKm == null ? "not listed" : `${fmt(catchment.pipelineKm, 0)} km`}.`
-                        : "This pipeline is listed for the state. Route geometry is not in the workbook, so the map keeps the site pin and the host-district distance."}
                     </div>
                   </div>
                 ) : null}

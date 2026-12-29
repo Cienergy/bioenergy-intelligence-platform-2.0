@@ -113,7 +113,7 @@ function biomassTons(t: Taluka, kind: BiomassKind): number {
 }
 
 function fieldStrawTons(t: Taluka) {
-  return (t.riceT || 0) + (t.wheatT || 0) + (t.maizeT || 0) + (t.cottonT || 0);
+  return (t.riceT || 0) + (t.wheatT || 0) + (t.maizeT || 0) + (t.cottonT || 0) + (t.mustardT || 0);
 }
 
 function findDistrict(districts: District[], state: string | null, district: string | null) {
@@ -229,6 +229,9 @@ export function suggestTalukaLocations(
   }
 
   const rows: TalukaSuggestion[] = [];
+  const keyOf = new Map<Taluka, string>();
+  for (const t of nearbyPool) if (t.district) keyOf.set(t, `${normalizeStateName(t.state)}|${t.district.toLowerCase()}`);
+  const resolved = new Map<string, District | null>();
 
   for (const t of pool) {
     const center = { lat: t.lat!, lon: t.lon! };
@@ -249,9 +252,8 @@ export function suggestTalukaLocations(
       fieldT += fieldStrawTons(o);
       caneT += o.sugarcaneT || 0;
       industrialT += (o.sawdustT || 0) + (o.mswT || 0) + (o.soybeanT || 0);
-      if (o.district) {
-        districtsHit.add(`${normalizeStateName(o.state)}|${o.district.toLowerCase()}`);
-      }
+      const hitKey = keyOf.get(o);
+      if (hitKey) districtsHit.add(hitKey);
     }
 
     const biomassKtpa = biomassT / 1000;
@@ -281,7 +283,8 @@ export function suggestTalukaLocations(
     if (filters.maxCompetitors != null && competitors > filters.maxCompetitors) continue;
 
     const districtKey = `${normalizeStateName(t.state)}|${(t.district || "").toLowerCase().replace(/\s+/g, " ")}`;
-    const district = districtsByName.get(districtKey) || findDistrict(districts, t.state, t.district);
+    if (!resolved.has(districtKey)) resolved.set(districtKey, districtsByName.get(districtKey) || findDistrict(districts, t.state, t.district));
+    const district = resolved.get(districtKey) || null;
     const pipelineKm = district?.pipelineDistanceKm ?? null;
     const pipelineOk =
       !!district?.flagNearestPipeline ||

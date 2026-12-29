@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ActionButton, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
+import { FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
 import { priceFor, stateCodeOf } from "../lib/feedCatalog";
 import { DEFAULT_SCAN_FILTERS, suggestTalukaLocations, type TalukaSuggestion } from "../lib/scanLocations";
@@ -19,7 +19,9 @@ function scoreFor(row: TalukaSuggestion, priority: string) {
   return row.score;
 }
 
-function tone(label: "High" | "Medium" | "Low") {
+type Band = "High" | "Medium" | "Low";
+
+function tone(label: Band) {
   if (label === "High") return "bg-[#d9f5df] text-[#1d7a3a]";
   if (label === "Medium") return "bg-[#f8efd0] text-[#8a6a12]";
   return "bg-[#f8dede] text-[#9b3d3d]";
@@ -33,7 +35,6 @@ export function ScoringPage() {
   const [radiusKm, setRadiusKm] = useState(60);
   const [view, setView] = useState<"list" | "map">("list");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [ran, setRan] = useState(false);
   const [ranking, setRanking] = useState(false);
   const [rows, setRows] = useState<(TalukaSuggestion & { rankScore: number })[]>([]);
 
@@ -43,7 +44,7 @@ export function ScoringPage() {
   }, [data]);
 
   useEffect(() => {
-    if (!data || !ran) return;
+    if (!data) return;
     setRanking(true);
     const handle = window.setTimeout(() => {
       const filters = {
@@ -70,7 +71,7 @@ export function ScoringPage() {
       setRanking(false);
     }, 0);
     return () => window.clearTimeout(handle);
-  }, [data, ran, state, radiusKm, mode, params, priority]);
+  }, [data, state, radiusKm, mode, params, priority]);
 
   const selected = rows.find((row) => row.id === selectedId) || rows[0] || null;
 
@@ -88,15 +89,15 @@ export function ScoringPage() {
     });
   };
 
-  if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading the desk dataset…</div>;
+  if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
 
   const stateCode = stateCodeOf(selected?.taluka.state, null);
   const delivered = selected ? priceFor(stateCode, "paddy", {}) : 0;
   const feedstockBand = selected ? bandFromScore(Math.min(100, selected.biomassInRadiusKtpa)) : "Low";
-  const costBand = selected ? (delivered > 0 && delivered <= 3600 ? "High" : delivered <= 5000 ? "Medium" : "Low") : "Low";
+  const costBand: Band = selected ? (delivered > 0 && delivered <= 3600 ? "High" : delivered <= 5000 ? "Medium" : "Low") : "Low";
   const demandBand = selected ? bandFromScore(Math.min(100, selected.demandTpd * 2)) : "Low";
-  const pipeBand = selected ? (selected.pipelineOk ? "High" : selected.pipelineKm != null && selected.pipelineKm <= 75 ? "Medium" : "Low") : "Low";
+  const pipeBand: Band = selected ? (selected.pipelineOk ? "High" : selected.pipelineKm != null && selected.pipelineKm <= 75 ? "Medium" : "Low") : "Low";
   const overall = selected ? bandFromScore(selected.rankScore) : "Low";
   const activeId = site ? siteId(site) : "";
 
@@ -138,23 +139,13 @@ export function ScoringPage() {
             <option value="map">Map View</option>
           </select>
         </FilterField>
-        <ActionButton
-          onClick={() => {
-            setRan(true);
-            setSelectedId(null);
-            setRanking(true);
-          }}
-          disabled={ranking}
-        >
-          {ranking ? "Ranking…" : "Rank sites"}
-        </ActionButton>
         <Link to="/compare" className="inline-flex h-10 items-center rounded-md bg-[#00a78e] px-4 text-sm font-semibold text-white">
-          Compare sites{pins.length ? ` (${pins.length})` : ""}
+          Compare Sites
         </Link>
       </FilterBar>
 
       {pins.length ? (
-        <div className="mb-4 flex flex-wrap gap-2">
+        <div className="mb-4 flex flex-wrap gap-2 md:hidden">
           {pins.map((pin) => {
             const id = siteId(pin);
             const active = id === activeId;
@@ -172,13 +163,9 @@ export function ScoringPage() {
         </div>
       ) : null}
 
-      {!ran ? (
+      {ranking && rows.length === 0 ? (
         <div className="rounded-lg border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
-          Choose a state and rank sites to score talukas.
-        </div>
-      ) : ranking && rows.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
-          Ranking talukas…
+          Loading…
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">
@@ -202,7 +189,7 @@ export function ScoringPage() {
                     className={cn("mb-2 flex w-full items-center gap-3 rounded-md px-2 py-2 text-left", selected?.id === row.id && "bg-[#e7f6f3]")}
                   >
                     <span className="min-w-0 flex-1 text-sm font-medium text-navy">
-                      <span className="block truncate">{row.taluka.taluka}, {row.taluka.state}</span>
+                      <span className="block truncate">{row.taluka.taluka}, {row.district?.stateCode || row.taluka.state}</span>
                     </span>
                     <span className="hidden h-3 w-28 shrink-0 overflow-hidden rounded-full bg-[#e6ecef] sm:block sm:w-40 md:flex-1">
                       <span className="block h-full rounded-full bg-[#00a78e]" style={{ width: `${Math.max(4, row.rankScore)}%` }} />
@@ -220,33 +207,24 @@ export function ScoringPage() {
             </div>
             {selected ? (
               <div className="mt-3 space-y-2">
-                <div className="flex items-center justify-between gap-3 rounded-md bg-[#004870] px-3 py-2 text-sm text-white">
-                  <span>Overall feasibility score</span>
-                  <span className="font-semibold">{selected.rankScore}/100 · {overall}</span>
-                </div>
-                {[
-                  ["Catchment radius", `${radiusKm} km`],
-                  ["Feedstock availability", `${fmt(selected.biomassInRadiusKtpa, 0)} KTPA · ${feedstockBand}`],
-                  ["Delivered feedstock cost", `₹ ${fmt(delivered, 0)}/MT · ${costBand}`],
-                  ["CGD / GA demand", `${fmt(selected.demandTpd, 1)} TPD · ${demandBand}`],
-                  ["Pipeline optionality", `${selected.pipelineKm == null ? "—" : `${fmt(selected.pipelineKm, 0)} km`} · ${pipeBand}`],
-                  ["Cultivation suitability", bandFromScore(Math.min(100, selected.totalSurplusInRadiusKtpa))],
-                ].map(([label, value]) => (
-                  <div key={label} className="flex items-center justify-between gap-3 rounded-md bg-[#f7fafb] px-3 py-2 text-sm">
+                {([
+                  ["Overall Feasibility Score", overall, `${selected.rankScore}/100`],
+                  ["Feedstock Availability", feedstockBand, `${fmt(selected.biomassInRadiusKtpa, 0)} KTPA`],
+                  ["Delivered Feedstock Cost", costBand, `₹ ${fmt(delivered, 0)}/MT`],
+                  ["CGD / GA Demand", demandBand, `${fmt(selected.demandTpd, 1)} TPD`],
+                  ["Pipeline Injection Optionality", pipeBand, selected.pipelineKm == null ? "—" : `${fmt(selected.pipelineKm, 0)} km`],
+                  ["Cultivation Suitability", selected.district?.energyCropSuitability || bandFromScore(Math.min(100, selected.totalSurplusInRadiusKtpa)), ""],
+                ] as [string, Band, string][]).map(([label, value, detail]) => (
+                  <div key={label} title={detail || undefined} className="flex items-center justify-between gap-3 rounded-md bg-[#f7fafb] px-3 py-2 text-sm">
                     <span className="min-w-0">{label}</span>
-                    <span className={cn("shrink-0 text-xs font-semibold", ["High", "Medium", "Low"].includes(value) ? cn("rounded-full px-2 py-0.5", tone(value as "High" | "Medium" | "Low")) : "text-navy")}>{value}</span>
+                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", tone(value))}>{value}</span>
                   </div>
                 ))}
-                <p className="pt-2 text-xs text-muted">
-                  {selected.competitorsInRadius} operational competitors. Delivered cost uses the state Rice/Paddy Straw price.
-                </p>
                 <button type="button" onClick={pinSelected} className="mt-2 h-10 w-full rounded-md bg-[#004870] text-sm font-semibold text-white">
                   Add to compare
                 </button>
               </div>
-            ) : (
-              <p className="mt-3 text-sm text-muted">No taluka matched this ranking.</p>
-            )}
+            ) : null}
           </aside>
         </div>
       )}

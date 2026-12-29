@@ -1,26 +1,28 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { MapPinned, X } from "lucide-react";
-import { Eyebrow, KpiStrip, MapStage, glass } from "../components/MapStage";
+import { Eyebrow, MapStage, glass } from "../components/MapStage";
 import { PointsMap, type MapPoint, type MapRing } from "../components/PointsMap";
 import { Button } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import { buildLocationCatchment, type LocationCatchment } from "../lib/locationCatchment";
 import { catchmentBounds } from "../lib/mapCamera";
-import { MAX_PINS, locationHref, siteId, useSite, type SelectedSite } from "../lib/SiteContext";
+import { locationHref, siteId, useSite, type SelectedSite } from "../lib/SiteContext";
 import { findDistrictInState } from "../lib/types";
+import { priceFor, stateCodeOf } from "../lib/feedCatalog";
+import { feedLabel } from "../lib/deskFormat";
 import { DESKTOP_QUERY, useMediaQuery } from "../lib/useMediaQuery";
 import { cn, fmt } from "../lib/utils";
 
 const PIN_COLORS = ["#2f6b4f", "#b5722e", "#3b6ea5"];
 const LETTERS = ["A", "B", "C"];
 
-type Row = { pin: SelectedSite; catchment: LocationCatchment | null; id: string; color: string; letter: string };
+type Row = { delivered: number; pin: SelectedSite; catchment: LocationCatchment | null; id: string; color: string; letter: string };
 
 type Metric = {
   label: string;
   hint?: string;
-  value: (c: LocationCatchment) => number | null;
+  value: (c: LocationCatchment, r: Row) => number | null;
   show: (v: number, c: LocationCatchment) => ReactNode;
   better: "high" | "low" | null;
 };
@@ -52,30 +54,27 @@ export function ComparePinsPage() {
             mode,
           })
         : null;
-      return { pin, catchment, id: siteId(pin), color: PIN_COLORS[i % 3], letter: LETTERS[i % 3] };
+      const delivered = district ? priceFor(stateCodeOf(district.state, district.stateCode), "paddy", {}) : 0;
+      return { delivered, pin, catchment, id: siteId(pin), color: PIN_COLORS[i % 3], letter: LETTERS[i % 3] };
     });
   }, [data, pins, params, mode]);
 
   const metrics = useMemo<Metric[]>(
     () => [
+      { label: "Feed Radius", value: (_c, r) => r.pin.radiusKm, show: (v) => `${fmt(v, 0)} Km`, better: null },
       {
-        label: "Surplus in radius",
+        label: "Feedstock Availability",
         value: (c) => c.totalSurplusKtpa,
         show: (v) => `${fmt(v, 0)} KTPA`,
         better: "high",
       },
       {
-        label: "Top 3 crops",
+        label: "Top 3 Crops",
         value: (c) => c.topCrop?.ktpa ?? null,
-        show: (_v, c) => c.topCrop?.label || "—",
+        show: (_v, c) => c.crops.filter((crop) => crop.ktpa > 0).slice(0, 3).map((crop) => feedLabel(crop.label)).join(", "),
         better: null,
       },
-      {
-        label: "Tehsils in radius",
-        value: (c) => c.talukas.length,
-        show: (v) => fmt(v, 0),
-        better: null,
-      },
+      { label: "Delivered Feedstock Cost", value: (_c, r) => r.delivered || null, show: (v) => `₹ ${fmt(v, 0)}/MT`, better: "low" },
       isPellet
         ? {
             label: "Industrial biomass",
@@ -84,7 +83,7 @@ export function ComparePinsPage() {
             better: "high",
           }
         : {
-            label: "Gas demand",
+            label: "CGD / GA Demand",
             value: (c) => c.demandTpd,
             show: (v) => `${fmt(v, 1)} TPD`,
             better: "high",
@@ -99,14 +98,14 @@ export function ComparePinsPage() {
         ? []
         : [
             {
-              label: "Nearest pipeline",
+              label: "Pipeline Distance",
               value: (c: LocationCatchment) => c.pipelineKm,
               show: (v: number) => `${fmt(v, 0)} km`,
               better: "low" as const,
             },
           ]),
       {
-        label: "Talukas in radius",
+        label: "Tehsils in Radius",
         value: (c) => c.talukas.length,
         show: (v) => fmt(v, 0),
         better: null,
@@ -125,7 +124,7 @@ export function ComparePinsPage() {
     const out = new Map<string, string[]>();
     for (const m of metrics) {
       if (!m.better || rows.length < 2) continue;
-      const vals = rows.map((r) => (r.catchment ? m.value(r.catchment) : null));
+      const vals = rows.map((r) => (r.catchment ? m.value(r.catchment, r) : null));
       const nums = vals.filter((v): v is number => v != null && Number.isFinite(v));
       if (nums.length < 2) continue;
       const best = m.better === "high" ? Math.max(...nums) : Math.min(...nums);
@@ -137,8 +136,6 @@ export function ComparePinsPage() {
     }
     return out;
   }, [metrics, rows]);
-
-  const wins = (id: string) => [...leaders.values()].filter((ids) => ids.includes(id)).length;
 
   if (loading) return <div className="py-16 text-center text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-pass">{error || "No data"}</div>;
@@ -161,38 +158,19 @@ export function ComparePinsPage() {
   const focus = rows.flatMap((r) => catchmentBounds(r.pin.lat, r.pin.lon, r.pin.radiusKm));
   const focusKey = rows.map((r) => `${r.id}:${r.pin.radiusKm}`).join("|");
   const boardWidth = rows.length >= 3 ? 600 : 500;
-  const mapInset = isDesktop ? { top: 56, right: rows.length ? boardWidth + 12 : 0 } : { top: 56 };
-
-  const leaderOf = (label: string) => {
-    const ids = leaders.get(label);
-    if (!ids) return null;
-    return rows.filter((r) => ids.includes(r.id));
-  };
-  const kpis = [
-    { label: "Pinned", value: `${rows.length} of ${MAX_PINS}` },
-    ...(["Surplus in radius", isPellet ? "Industrial biomass" : "Gas demand", isPellet ? "Pellet competition" : "CBG competition"]
-      .map((label) => {
-        const lead = leaderOf(label);
-        if (!lead?.length) return null;
-        const title =
-          label === "Surplus in radius" ? "Most surplus" : label.endsWith("competition") ? "Least competition" : `Most ${label.toLowerCase()}`;
-        return { label: title, value: lead.map((r) => r.pin.label).join(", ") };
-      })
-      .filter(Boolean) as { label: string; value: string }[]),
-  ];
+  const mapInset = isDesktop ? { right: rows.length ? boardWidth + 12 : 0 } : {};
 
   const board = rows.length ? (
     <div
       className={cn(
         "flex flex-col overflow-hidden rounded-2xl",
         glass,
-        isDesktop && "absolute bottom-3 right-3 top-[68px] z-20"
+        isDesktop && "absolute bottom-3 right-3 top-3 z-20"
       )}
       style={isDesktop ? { width: boardWidth } : undefined}
     >
       <div className="flex shrink-0 items-center justify-between border-b border-line/70 px-4 py-3">
-        <Eyebrow>Side by side</Eyebrow>
-        <span className="text-[11px] text-muted">Each on its own saved radius</span>
+        <Eyebrow>Compare Sites</Eyebrow>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         <table className="w-full table-fixed border-collapse text-[12.5px]">
@@ -234,13 +212,8 @@ export function ComparePinsPage() {
                   </div>
                   <div className="mt-1.5 truncate text-sm font-semibold text-navy">{r.pin.label}</div>
                   <div className="truncate text-[11px] text-muted">
-                    {r.pin.district}, {r.pin.state} · {r.pin.radiusKm} km
+                    {r.pin.district}, {r.pin.state}
                   </div>
-                  {r.catchment && rows.length > 1 ? (
-                    <div className="mt-1 text-[11px] font-semibold text-leaf">
-                      Leads on {wins(r.id)} of {leaders.size}
-                    </div>
-                  ) : null}
                 </th>
               ))}
             </tr>
@@ -252,14 +225,9 @@ export function ComparePinsPage() {
                 <tr key={m.label} className="border-b border-dashed border-line/70 last:border-b-0">
                   <th scope="row" className="py-2 pl-3 pr-1 text-left font-normal text-muted sm:px-3">
                     {m.label}
-                    {m.better ? (
-                      <span className="block text-[10px] text-muted/80">
-                        {m.better === "high" ? "Higher is better" : "Lower is better"}
-                      </span>
-                    ) : null}
                   </th>
                   {rows.map((r) => {
-                    const v = r.catchment ? m.value(r.catchment) : null;
+                    const v = r.catchment ? m.value(r.catchment, r) : null;
                     const best = lead.includes(r.id);
                     return (
                       <td
@@ -288,13 +256,6 @@ export function ComparePinsPage() {
         style={{ gridTemplateColumns: `${isDesktop ? 120 : 80}px repeat(${rows.length}, 1fr)` }}
       >
         <span className="self-center text-[11px] text-muted">
-          {pins.length < MAX_PINS ? (
-            <Link to="/feedstock" className="font-semibold text-leaf hover:underline">
-              Pin another
-            </Link>
-          ) : (
-            "Three is the limit"
-          )}
         </span>
         {rows.map((r) => {
           const active = site && siteId(site) === r.id;
@@ -306,10 +267,10 @@ export function ComparePinsPage() {
                 aria-pressed={Boolean(active)}
                 onClick={() => activateSite(r.id)}
               >
-                {active ? "In use" : "Use this"}
+                {active ? "Active" : "Select"}
               </Button>
               <Link to={locationHref(r.pin)} className="text-center text-[11px] font-semibold text-leaf hover:underline">
-                Open feedstock
+                Feedstock & Location Intelligence
               </Link>
             </div>
           );
@@ -333,25 +294,21 @@ export function ComparePinsPage() {
             inset={mapInset}
           />
         </div>
-        <KpiStrip items={kpis} />
         {isDesktop ? board : null}
         {!rows.length ? (
           <div className="absolute inset-0 z-20 grid place-items-center p-4">
             <div className={cn("max-w-sm rounded-2xl p-5 text-center", glass)}>
               <MapPinned className="mx-auto h-6 w-6 text-leaf" />
-              <h1 className="mt-2 font-display text-xl font-semibold text-navy">Nothing pinned yet</h1>
-              <p className="mt-1 text-sm text-muted">
-                Pin up to three locations from feedstock assessment or location scoring to compare them here.
-              </p>
+              <h1 className="mt-2 font-display text-xl font-semibold text-navy">Compare Sites</h1>
               <div className="mt-4 flex justify-center gap-2">
                 <Link to="/feedstock">
                   <Button variant="primary" className="rounded-full bg-navy hover:bg-navy-2">
-                    Open feedstock
+                    Feedstock & Location Intelligence
                   </Button>
                 </Link>
                 <Link to="/scoring">
                   <Button variant="secondary" className="rounded-full">
-                    Scoring
+                    Location Scoring
                   </Button>
                 </Link>
               </div>
