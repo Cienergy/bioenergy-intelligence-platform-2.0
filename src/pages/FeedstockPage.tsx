@@ -318,17 +318,16 @@ export function FeedstockPage() {
                 <DataTable
                   filterable
                   numeric={[2, 3]}
-                  headers={["District", "Tehsil", "Km", "Plant KTPA", "Status", "Owner", "Owner Group"]}
+                  headers={["District", "Tehsil", "Km", "Plant KTPA", "Status", "Owner"]}
                   rows={plantRows.map((plant) => [
                     shortName(plant.district),
                     plant.block ? shortName(plant.block) : "—",
                     km(plant.distanceKm),
                     qty(tpdToKtpa(plant.capacityTpd)),
                     plantStatus(plant.status),
-                    shortName(plant.plantName),
-                    ownerName(plant.plantName, plant.entityName) === shortName(plant.plantName) ? "—" : ownerName(plant.plantName, plant.entityName),
+                    ownerName(plant.plantName, plant.entityName),
                   ])}
-                  total={["Total", "", "", qty(tpdToKtpa(cbgTpd)), "", "", ""]}
+                  total={["Total", "", "", qty(tpdToKtpa(cbgTpd)), "", ""]}
                 />
               </div>
             ) : null}
@@ -339,7 +338,7 @@ export function FeedstockPage() {
                 <DataTable
                   filterable
                   numeric={[2, 3]}
-                  headers={["District", "Tehsil", "Km", "Plant KTPA", "Status", "Owner", "Owner Group"]}
+                  headers={["District", "Tehsil", "Km", "Plant KTPA", "Status", "Owner"]}
                   rows={catchment.pellets.map((plant) => [
                     plant.district || "—",
                     plant.taluka || "—",
@@ -347,9 +346,8 @@ export function FeedstockPage() {
                     qty(tpdToKtpa(plant.capacityTpd, PELLET_DAYS)),
                     plantStatus(plant.status) === "Other" ? shortName(plant.status) : plantStatus(plant.status),
                     shortName(plant.company),
-                    shortName(plant.products),
                   ])}
-                  total={["Total", "", "", qty(tpdToKtpa(pelletTpd, PELLET_DAYS)), "", "", ""]}
+                  total={["Total", "", "", qty(tpdToKtpa(pelletTpd, PELLET_DAYS)), "", ""]}
                 />
               </div>
             ) : null}

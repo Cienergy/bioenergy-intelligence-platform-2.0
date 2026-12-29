@@ -50,7 +50,7 @@ export function shortName(value: string | null | undefined) {
   text = text.replace(/\bprivate\s+limited\b/gi, "Pvt. Ltd.");
   text = text.replace(/\bpvt\.?\s*ltd\.?\b/gi, "Pvt. Ltd.");
   text = text.replace(/\blimited\b/gi, "Ltd.");
-  text = text.replace(/\bltd\b\.?/gi, "Ltd.");
+  text = text.replace(/\bltd\b\.*/gi, "Ltd.");
   text = text.replace(/\bllp\b/gi, "LLP");
   const suffix = text.match(/(?:\sPvt\. Ltd\.|\sLtd\.|\sLLP)$/)?.[0] || "";
   const stem = suffix ? text.slice(0, -suffix.length) : text;
