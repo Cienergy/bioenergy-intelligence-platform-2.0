@@ -29,6 +29,7 @@ Project economics reports post-tax project IRR, equity IRR, DSCR, payback, EBITD
 
 ## Project economics
 
+- Default assumptions follow slides 15-16 of the concept deck, including 55% utilisation for CBG and FOM-only digestate sales. Pellets keep 100% utilisation from year 2.
 - Feed shares are shares of output. If one feed runs short, the others make up the difference.
 - Utilisation scales revenue, feedstock, power, drying and transport. Labour, repairs, loaders, rent and overheads stay fixed.
 - Capex is drawn evenly over construction. Working capital is funded at commissioning and released at the end of life. Depreciation applies to capex net of subsidy. DSCR is the minimum annual cover.

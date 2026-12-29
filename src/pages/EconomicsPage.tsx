@@ -299,7 +299,7 @@ function Economics({ product }: { product: EconProduct }) {
                     const got = actualOf(s.id);
                     const off = Math.abs(got - s.share) > 3;
                     return (
-                      <div key={s.id} className="grid grid-cols-[minmax(0,150px)_62px_66px_auto] items-center gap-2">
+                      <div key={s.id} className="grid grid-cols-[minmax(0,150px)_50px_56px_auto] items-center gap-1.5 sm:grid-cols-[minmax(0,150px)_62px_66px_auto] sm:gap-2">
                         <select aria-label={`Feedstock ${i + 1}`} className="deck-chip chip-teal w-full" value={s.id} onChange={(e) => swapFeed(i, e.target.value)}>
                           {feeds.filter((f) => f.id === s.id || spare.includes(f)).map((f) => <option key={f.id} value={f.id}>{name(f.id)}</option>)}
                           {shares.length > 1 ? <option value="">Remove</option> : null}
@@ -390,7 +390,7 @@ function Economics({ product }: { product: EconProduct }) {
         </div>
       ) : results ? (
         <div className="fit-body grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:pt-3">
-          <div className="scroller grid content-start gap-x-5 gap-y-1 sm:grid-cols-3 sm:grid-rows-[auto_auto]">
+          <div className="scroller grid content-start gap-x-4 gap-y-1 sm:grid-cols-3 sm:grid-rows-[auto_auto]">
             {([
               ["none", "RETURNS (NO SUBSIDY)", "#eff1f5", "#004870", "#004870"],
               ["central", `RETURNS (${central} SUBSIDY)`, "#e5f4d8", "#00bca1", "#008673"],
@@ -408,7 +408,7 @@ function Economics({ product }: { product: EconProduct }) {
               ];
               return (
                 <div key={id} className="grid gap-y-1 sm:row-span-2 sm:grid-rows-subgrid">
-                  <div className="deck-label self-end tracking-[0.06em] normal-case">{title}</div>
+                  <div className="deck-label self-end tracking-[0.02em] normal-case xl:whitespace-nowrap">{title}</div>
                   <dl title={id === "both" ? base.finance.statePolicy?.note : undefined} className="flex flex-col gap-[clamp(8px,2.6vh,26px)] rounded-r-lg border border-l-[7px] border-line px-3.5 py-[clamp(10px,2vh,18px)]" style={{ background: bg, borderLeftColor: edge }}>
                     {rows.map(([label, value]) => (
                       <div key={label} title={label === "Net Capex" && subsidy > 0 ? `Subsidy ${cr(subsidy)}` : undefined}>
@@ -504,7 +504,7 @@ function Economics({ product }: { product: EconProduct }) {
             {levels.map(({ shift, grid }, n) => {
               const tag = n ? ` at CAPEX ${shift}%` : "";
               return (
-              <div key={n} className="flex h-[338px] min-w-[680px] snap-start flex-col px-4 pb-2 pt-2">
+              <div key={n} className="flex h-full min-w-[680px] snap-start flex-col px-4 pb-2 pt-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="deck-label">
                     {shift === 0 ? "CAPEX base level" : (
