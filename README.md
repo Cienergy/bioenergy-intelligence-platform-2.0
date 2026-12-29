@@ -26,3 +26,11 @@ Project economics reports post-tax project IRR, equity IRR, DSCR, payback, EBITD
 
 - Quantities are shown in KTPA. Daily figures convert at the plant model's operating days: 340 for CBG capacity and gas demand, 300 for pellet capacity.
 - Colours, the Aptos typeface and component styling follow slides 1-20 of the concept deck. Devices without Aptos fall back to Segoe UI or Inter.
+
+## Project economics
+
+- Feed shares are shares of output. If one feed runs short, the others make up the difference.
+- Utilisation scales revenue, feedstock, power, drying and transport. Labour, repairs, loaders, rent and overheads stay fixed.
+- Capex is drawn evenly over construction. Working capital is funded at commissioning and released at the end of life. Depreciation applies to capex net of subsidy. DSCR is the minimum annual cover.
+- Carbon credit revenue follows the carbon model, after its handling loss.
+- The costing model has no separate pipeline cost, so the CBG sale mode does not change returns.
