@@ -21,3 +21,8 @@ The Vite dev server serves the desk dataset and the agro and Bhuvan helpers unde
 - `npm run data` rebuilds `server/data/*.js` from those sources.
 
 Project economics reports post-tax project IRR, equity IRR, DSCR, payback, EBITDA, and capex from the editable assumptions. Harvest windows are in `data/feedstock-harvest-windows.csv` and still need state and district verification.
+
+## Units and styling
+
+- Quantities are shown in KTPA. Daily figures convert at the plant model's operating days: 340 for CBG capacity and gas demand, 300 for pellet capacity.
+- Colours, the Aptos typeface and component styling follow slides 1-20 of the concept deck. Devices without Aptos fall back to Segoe UI or Inter.

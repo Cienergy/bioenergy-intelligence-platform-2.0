@@ -115,15 +115,15 @@ export function DataTable({
               {headers.map((header, index) => (
                 <th
                   key={header}
-                  className={cn("border-b border-r border-white px-1.5 py-1.5 align-middle font-bold leading-tight", numericSet.has(index) ? "text-center" : "text-left")}
+                  className={cn("border-b border-r border-white px-1 py-1.5 align-middle font-bold leading-tight", numericSet.has(index) ? "text-center" : "text-left")}
                 >
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex items-center gap-0.5">
                     {header}
                     {filterable ? (
                       <button
                         type="button"
                         aria-label={`Filter ${header}`}
-                        className="rounded px-0.5 text-[10px] text-white/80 hover:bg-white/15"
+                        className="rounded text-[10px] text-white/80 hover:bg-white/15"
                         onClick={() => setOpen(open === index ? null : index)}
                       >
                         ▾
@@ -156,7 +156,7 @@ export function DataTable({
                     <td
                       key={cellIndex}
                       className={cn(
-                        "border-b border-r border-white px-1.5 py-1 text-[#102b3a]",
+                        "border-b border-r border-white px-1 py-1 text-[#102b3a]",
                         numericSet.has(cellIndex) && "whitespace-nowrap text-center tabular-nums",
                         cell === "—" && "text-center text-[10px] text-[#647780]"
                       )}
@@ -173,7 +173,7 @@ export function DataTable({
                 {total.map((cell, index) => (
                   <td
                     key={index}
-                    className={cn("border-r border-white px-1.5 py-1.5 align-middle font-bold leading-tight", numericSet.has(index) && "text-center tabular-nums")}
+                    className={cn("border-r border-white px-1 py-1.5 align-middle font-bold leading-tight", numericSet.has(index) && "text-center tabular-nums")}
                   >
                     {cell}
                   </td>

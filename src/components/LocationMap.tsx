@@ -89,7 +89,7 @@ function centerPin() {
 }
 
 function softened(style: ReturnType<typeof styleForBasemap>) {
-  return { ...style, layers: style.layers.map((layer) => (layer.type === "raster" ? { ...layer, paint: { ...layer.paint, "raster-saturation": -0.6, "raster-contrast": -0.25, "raster-brightness-min": 0.25 } } : layer)) };
+  return { ...style, layers: style.layers.map((layer) => (layer.type === "raster" ? { ...layer, paint: { ...layer.paint, "raster-saturation": -0.4, "raster-contrast": -0.1, "raster-brightness-min": 0.3 } } : layer)) };
 }
 
 function sitePin() {

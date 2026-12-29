@@ -82,7 +82,8 @@ export function ScoringPage() {
     return () => window.clearTimeout(handle);
   }, [data, state, radiusKm, mode, params, priority]);
 
-  const shownBand = mapBand ?? MAP_BANDS.find(([band]) => rows.some((row) => bandFromScore(row.rankScore) === band))?.[0] ?? "High";
+  const bands = MAP_BANDS.filter(([band]) => rows.some((row) => bandFromScore(row.rankScore) === band));
+  const shownBand = (bands.find(([band]) => band === mapBand) ?? bands[0])?.[0] ?? "High";
   const mapRows = useMemo(() => rows.map((row) => ({ ...row, score: row.rankScore })), [rows]);
   const bandRows = mapRows.filter((row) => bandFromScore(row.rankScore) === shownBand);
   const selected = rows.find((row) => row.id === selectedId) || (view === "map" ? bandRows[0] : null) || rows[0] || null;
@@ -194,7 +195,7 @@ export function ScoringPage() {
                 </div>
                 <div className="flex max-h-[260px] flex-col gap-1.5 p-2 sm:absolute sm:right-3 sm:top-3 sm:max-h-[75%] sm:w-[170px] sm:p-0">
                   <select aria-label="Sites" className="deck-chip chip-teal w-full shrink-0 font-normal" value={shownBand} onChange={(e) => { setMapBand(e.target.value as Band); setSelectedId(null); }}>
-                    {MAP_BANDS.map(([band, label]) => <option key={band} value={band}>{label}</option>)}
+                    {bands.map(([band, label]) => <option key={band} value={band}>{label}</option>)}
                   </select>
                   <div className="scroller min-h-0 max-h-[200px] overflow-y-auto border border-[#bfbfbf] bg-white sm:max-h-none">
                     <table className="w-full table-fixed text-xs">
