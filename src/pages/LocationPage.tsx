@@ -1148,7 +1148,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
 
           <Fold title="Pipeline and offtake route" defaultOpen>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Stat label="Pipeline" value={catchment.pipelineName || selectedDistrict.pipelineName || "—"} hint={selectedDistrict.pipelineType || "Host district"} />
+              <Stat label="Pipeline" value={selectedDistrict.pipelineName || "—"} hint={selectedDistrict.pipelineType || "Host district"} />
               <Stat label="Distance" value={catchment.pipelineKm != null ? `${fmt(catchment.pipelineKm, 0)} km` : "—"} hint={catchment.pipelineOk ? "Within reach" : "Outside the cascade distance"} />
               <Stat label="Pipeline capacity" value={selectedDistrict.pipelineMmscmd != null ? `${fmt(selectedDistrict.pipelineMmscmd, 2)} MMSCMD` : "—"} />
               <Stat label="Large city" value={selectedDistrict.flagLargeCity == null ? "—" : selectedDistrict.flagLargeCity ? "Yes" : "No"} />

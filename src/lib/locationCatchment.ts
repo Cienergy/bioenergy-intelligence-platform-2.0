@@ -16,7 +16,7 @@ import type {
 import { normalizeStateName } from "./types";
 import { isOperational } from "./deskFormat";
 import { placePlant } from "./plantPlacement";
-import { nearestPipeline } from "./pipelineDistance";
+import { distanceToPipelineKm } from "./pipelineDistance";
 import { fmt, haversineKm } from "./utils";
 
 export type CropLine = {
@@ -62,7 +62,6 @@ export type LocationCatchment = {
   closed: CatchmentClosed[];
   competitors: number;
   pipelineKm: number | null;
-  pipelineName: string | null;
   pipelineOk: boolean;
   demandTpd: number;
   regionDemandTpd: number;
@@ -243,9 +242,7 @@ export function buildLocationCatchment(opts: {
   const isPellet = mode === "pellet";
   const competitors = isPellet ? pelletsIn.length : plantsIn.filter((plant) => isOperational(plant.status)).length;
 
-  const nearest = nearestPipeline(center.lat, center.lon);
-  const pipelineKm = nearest?.km ?? host.pipelineDistanceKm ?? null;
-  const pipelineName = nearest?.name ?? host.pipelineName ?? null;
+  const pipelineKm = distanceToPipelineKm(center, host.pipelineName, host.pipelineDistanceKm);
   const pipelineOk =
     !!host.flagNearestPipeline ||
     (pipelineKm != null && pipelineKm <= params.pipelineCascadeKm) ||
@@ -293,7 +290,7 @@ export function buildLocationCatchment(opts: {
       id: "pipeline",
       label: "Pipeline within reach",
       pass: pipelineOk,
-      value: pipelineKm != null ? `${fmt(pipelineKm, 0)} km` : pipelineName || (pipelineOk ? "Yes" : "No"),
+      value: pipelineKm != null ? `${fmt(pipelineKm, 0)} km` : host.pipelineName || (pipelineOk ? "Yes" : "No"),
       cutoff: `≤ ${params.pipelineCascadeKm} km`,
     },
     ...(isPellet
@@ -348,7 +345,6 @@ export function buildLocationCatchment(opts: {
     closed: closedIn,
     competitors,
     pipelineKm,
-    pipelineName,
     pipelineOk,
     demandTpd,
     regionDemandTpd,
