@@ -155,12 +155,15 @@ export function FeedstockPage() {
   const countedPlants = catchment?.plants.filter((plant) => countsTowardDemand(plant.status, includeConstruction)) ?? [];
   const cbgOps = countedPlants.filter((plant) => plantStatus(plant.status) !== "Under Construction");
   const cbgShown = includeConstruction ? countedPlants : cbgOps;
-  const cbgTpd = cbgShown.reduce((sum, plant) => sum + (plant.capacityTpd || 0), 0);
+  // Tile capacity counts operational, commissioned and under-construction plants.
+  const cbgCapacity = catchment?.plants.filter((plant) => countsTowardDemand(plant.status, true)) ?? [];
+  const cbgTpd = cbgCapacity.reduce((sum, plant) => sum + (plant.capacityTpd || 0), 0);
   const pelletOps = catchment?.pellets.filter((plant) => /operat|functional/i.test(plant.status || "")) ?? [];
-  const pelletTpd = pelletOps.reduce((sum, plant) => sum + (plant.capacityTpd || 0), 0);
+  const pelletCapacity = catchment?.pellets.filter((plant) => /operat|functional|commission|construction/i.test(plant.status || "")) ?? [];
+  const pelletTpd = pelletCapacity.reduce((sum, plant) => sum + (plant.capacityTpd || 0), 0);
   const biomassKtpa = catchment?.totalSurplusKtpa ?? 0;
   const demandKtpa =
-    tpdToKtpa(cbgShown.reduce((sum, plant) => sum + plantFeedTpd(plant), 0), CBG_DAYS) + tpdToKtpa(pelletTpd, PELLET_DAYS);
+    tpdToKtpa(cbgShown.reduce((sum, plant) => sum + plantFeedTpd(plant), 0), CBG_DAYS) + tpdToKtpa(pelletOps.reduce((sum, plant) => sum + (plant.capacityTpd || 0), 0), PELLET_DAYS);
   const selectedPipeline = pipelines.find((pipe) => pipe.name === (pipelineName || host?.pipelineName)) || null;
   const cngDemand = host ? (host.grossTpdCng || 0) * 0.03 : 0;
   const pngDemand = host ? (host.pngHh || 0) * 0.000335 * 0.03 : 0;
@@ -234,14 +237,14 @@ export function FeedstockPage() {
             <KpiCard
               tone={2}
               active={view === "cbg"}
-              value={`${cbgShown.length} ${includeConstruction ? "plants" : "Ops."} | ${withKtpa(tpdToKtpa(cbgTpd))} Capacity`}
+              value={`${cbgCapacity.length} plants | ${withKtpa(tpdToKtpa(cbgTpd))} Capacity`}
               label="CBG Plants in Catchment"
               onClick={() => setView("cbg")}
             />
             <KpiCard
               tone={3}
               active={view === "sbf"}
-              value={`${pelletOps.length} Ops. | ${withKtpa(tpdToKtpa(pelletTpd, PELLET_DAYS))} Capacity`}
+              value={`${pelletCapacity.length} plants | ${withKtpa(tpdToKtpa(pelletTpd, PELLET_DAYS))} Capacity`}
               label="Solid Biofuels Plants in Catchment"
               onClick={() => setView("sbf")}
             />
