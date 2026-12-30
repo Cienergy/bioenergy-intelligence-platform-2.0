@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { actionClass, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
+import { actionClass, FilterBar, FilterField, PageHeading, readonlyClass, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
 import { CBG_DAYS, ktpa, PELLET_DAYS, tpdToKtpa, withKtpa } from "../lib/deskFormat";
 import {
@@ -301,7 +301,7 @@ function Economics({ product }: { product: EconProduct }) {
         </FilterField>
         {panel === "assumptions" ? (
           <FilterField label="Feedstocks" className="lg:max-w-[340px]">
-            <div className={cn(selectClass, "truncate bg-none leading-[34px]")}>{shares.map((s) => name(s.id)).join(" + ") || "—"}</div>
+            <div className={readonlyClass}>{shares.map((s) => name(s.id)).join(" + ") || "—"}</div>
           </FilterField>
         ) : null}
         {panel === "sensitivity" ? (
@@ -317,8 +317,8 @@ function Economics({ product }: { product: EconProduct }) {
       {!base || !district ? (
         <div className="desk-empty">Pin a site on Feedstock or Location Scoring, then set the economics assumptions.</div>
       ) : panel === "assumptions" ? (
-        <div className="fit-body -mt-3 grid gap-1 lg:grid-cols-[minmax(380px,37fr)_minmax(0,58fr)]">
-          <section className="desk-panel fit-col rounded-lg">
+        <div className="fit-body grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(380px,37fr)_minmax(0,58fr)]">
+          <section className="desk-panel fit-col min-h-0 rounded-lg">
             <div className="deck-bar">Feedstock & plant design</div>
             <div className="scroller flex-1 space-y-[clamp(20px,5vh,44px)] px-4 py-[clamp(14px,3.5vh,30px)]">
               <div>
@@ -364,7 +364,7 @@ function Economics({ product }: { product: EconProduct }) {
             </div>
           </section>
 
-          <section className="scroller scroller-fixed bg-white">
+          <section className="scroller scroller-fixed min-h-0 rounded-lg border border-[#e1ebe8] bg-white">
             <div className="econ-page">
               <div className="deck-bar sticky top-0 z-10 bg-[#eef3f1] text-[#5f7278]">Operating and revenue assumptions</div>
               <div className="space-y-[clamp(20px,5vh,44px)] px-4 py-[clamp(14px,3.5vh,30px)] md:px-5">

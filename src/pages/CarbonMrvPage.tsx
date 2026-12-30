@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ActionButton, FilterBar, FilterField, PageHeading, KPI_TONES, selectClass } from "../components/SiteFilters";
+import { useMemo } from "react";
+import { FilterBar, FilterField, PageHeading, KPI_TONES, readonlyClass } from "../components/SiteFilters";
 import { carbonForPlant } from "../lib/plantCarbon";
 import { useData } from "../lib/DataContext";
 import { DEFAULT_SIZE, defaultShares, mixFromShares } from "../lib/economics";
@@ -16,7 +16,6 @@ export function CarbonMrvPage() {
   const { inventory } = useInventory();
   const { site, district, pool } = useSiteCatchment();
   const saved = usePlantCase();
-  const [ready, setReady] = useState(false);
   const key = siteKey(site);
   const product = mode === "pellet" ? "pellet" : "cbg";
   const target = saved?.siteKey === key && saved.targetOutputTpd ? saved.targetOutputTpd : DEFAULT_SIZE[product];
@@ -28,10 +27,10 @@ export function CarbonMrvPage() {
   }, [pool, saved, key, product, district, target, inventory]);
 
   const result = useMemo(() => {
-    if (!ready || !site || !district || !mix.length) return null;
+    if (!site || !district || !mix.length) return null;
     const design = designPlant({ product, mix, inv: inventory, targetOutputTpd: target, stateCode: district.stateCode });
     return carbonForPlant(design, site.radiusKm);
-  }, [ready, site, district, mix, product, inventory, target]);
+  }, [site, district, mix, product, inventory, target]);
 
   if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
@@ -41,24 +40,21 @@ export function CarbonMrvPage() {
       <PageHeading title="Carbon & MRV" />
       <FilterBar>
         <FilterField label="State" className="lg:max-w-[170px]">
-          <div className={selectClass + " flex items-center"}>{site?.state || "—"}</div>
+          <div className={readonlyClass}>{site?.state || "—"}</div>
         </FilterField>
         <FilterField label="District" className="lg:max-w-[160px]">
-          <div className={selectClass + " flex items-center"}>{site?.district || "—"}</div>
+          <div className={readonlyClass}>{site?.district || "—"}</div>
         </FilterField>
         <FilterField label="Tehsil" className="lg:max-w-[180px]">
-          <div className={selectClass + " flex items-center"}>{site?.taluka || site?.label || "—"}</div>
+          <div className={readonlyClass}>{site?.taluka || site?.label || "—"}</div>
         </FilterField>
         <FilterField label="Plant capacity" className="max-w-[160px]">
-          <div className={selectClass + " flex items-center"}>{withKtpa(tpdToKtpa(target, product === "cbg" ? CBG_DAYS : PELLET_DAYS))}</div>
+          <div className={readonlyClass}>{withKtpa(tpdToKtpa(target, product === "cbg" ? CBG_DAYS : PELLET_DAYS))}</div>
         </FilterField>
-        <ActionButton onClick={() => setReady(true)} disabled={!site || !mix.length}>
-          Calculate
-        </ActionButton>
       </FilterBar>
 
       {!result ? (
-        <div className="desk-empty">Calculate to see the carbon balance, credits, and credit value for the active site.</div>
+        <div className="desk-empty flex flex-1 items-center justify-center">Pin a site on Feedstock or Location Scoring to see the carbon balance.</div>
       ) : (
         <div className="fit-col flex-1 gap-3">
           <div className="grid shrink-0 gap-3 md:grid-cols-4">
@@ -69,7 +65,7 @@ export function CarbonMrvPage() {
               ["Issuable credits", result.issuable],
             ] as const).map(([label, value], index) => (
               <div key={label} className="rounded-lg px-3.5 py-2.5 text-white shadow-deck" style={{ background: KPI_TONES[index] }}>
-                <div className="text-sm font-bold">{withKtpa(value / 1000)}</div>
+                <div className="text-sm font-bold">{label === "Issuable credits" ? fmt(value, 0) : withKtpa(value / 1000)}</div>
                 <div className="text-[11px]">{label}</div>
               </div>
             ))}

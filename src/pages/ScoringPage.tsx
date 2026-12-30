@@ -193,7 +193,7 @@ export function ScoringPage() {
           Loading…
         </div>
       ) : (
-        <div className="fit-body grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)] lg:gap-10">
+        <div className="fit-body grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)] lg:gap-10">
           <div className="desk-panel fit-col overflow-hidden rounded-lg">
             <div className="deck-bar bg-[#6f8480]">
               Location ranking – {view === "list" ? "list view" : state}
@@ -236,7 +236,7 @@ export function ScoringPage() {
                       type="button"
                       aria-pressed={on}
                       onClick={() => setSelectedId(row.id)}
-                      className={cn("grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_60px] items-center gap-3 py-2 text-left text-sm sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)_64px]", on && "font-bold")}
+                      className={cn("grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_60px] items-center gap-3 rounded-md px-2 py-2 text-left text-sm sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)_64px]", on ? "bg-[#e7f3ef] font-bold ring-1 ring-[#00a78e]/35" : "hover:bg-[#f7faf9]")}
                     >
                       <span className="truncate text-[#102b3a]">{row.taluka.taluka}, {row.district?.stateCode || row.taluka.state}</span>
                       <span className="h-3.5 overflow-hidden rounded-full border border-[#e5eeeb] bg-[#e4eeeb]">

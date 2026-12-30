@@ -305,7 +305,7 @@ export function FeedstockPage() {
       {!catchment ? (
         <EmptyState>Select a district and run the assessment to see catchment supply, plants, and demand.</EmptyState>
       ) : (
-        <div className="fit-body grid gap-3 lg:grid-cols-[232px_minmax(0,1fr)]">
+        <div className="fit-body grid min-h-0 flex-1 gap-3 lg:grid-cols-[232px_minmax(0,1fr)]">
           <div className="scroller flex min-h-0 flex-col gap-3 p-1 pr-1.5">
             <KpiCard tone={0} active={view === "biomass"} value={withKtpa(biomassKtpa)} label="Available Biomass In Catchment" onClick={() => setView("biomass")} />
             <KpiCard tone={1} active={view === "map"} value={withKtpa(demandKtpa)} label="Aggregate Competitive Demand" onClick={() => setView("map")} />

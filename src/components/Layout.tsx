@@ -22,7 +22,14 @@ export function Layout() {
             Bioenergy Intelligence
           </span>
         </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          {site ? (
+            <div className="hidden min-w-0 items-center gap-2 rounded-full border border-[#e1ebe8] bg-[#f4f7f6] px-3 py-1 text-xs text-[#004870] md:flex" title={`${site.label}, ${site.district}, ${site.state}`}>
+              <span className="max-w-[180px] truncate font-bold">{site.label}</span>
+              <span className="text-[#647780]">{site.district}</span>
+              <span className="text-[#647780]">{site.radiusKm} km</span>
+            </div>
+          ) : null}
           <div className="flex items-center rounded-lg border border-[#e1ebe8] bg-[#f4f7f6] p-0.5">
             <button
               type="button"
@@ -70,10 +77,10 @@ export function Layout() {
               const id = siteId(pin);
               const on = site ? siteId(site) === id : false;
               return (
-                <div key={id} className={cn("flex items-center justify-between gap-2 rounded-md px-2 py-1", on && "bg-white/10")}>
-                  <button type="button" className="truncate text-left" onClick={() => activateSite(id)}>
-                    {on ? "Active · " : "Select · "}
-                    {pin.label}
+                <div key={id} className={cn("flex items-center justify-between gap-2 rounded-md px-2 py-1.5", on && "bg-white/10")}>
+                  <button type="button" className="min-w-0 truncate text-left" onClick={() => activateSite(id)}>
+                    <span className="block truncate">{on ? "Active · " : "Select · "}{pin.label}</span>
+                    <span className="block truncate text-[10px] text-[#8fb4c4]">{pin.district} · {pin.radiusKm} km</span>
                   </button>
                   <button
                     type="button"
@@ -91,6 +98,12 @@ export function Layout() {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
+          {site ? (
+            <div className="no-print truncate border-b border-[#e1ebe8] bg-[#f7faf9] px-3 py-1.5 text-xs text-[#004870] md:hidden">
+              <span className="font-bold">{site.label}</span>
+              <span className="text-[#647780]"> · {site.district} · {site.radiusKm} km</span>
+            </div>
+          ) : null}
           <nav className="no-print flex gap-2 overflow-x-auto border-b border-line bg-white px-3 py-2 md:hidden">
             {PLATFORM_MODULES.map((mod) => (
               <NavLink

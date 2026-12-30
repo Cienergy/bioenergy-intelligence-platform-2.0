@@ -130,6 +130,7 @@
   }
   .desk-empty {
     margin-top: 8px;
+    min-height: 180px;
     border: 1px dashed #cfdcd8;
     border-radius: 10px;
     background: #fff;

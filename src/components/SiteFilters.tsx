@@ -15,7 +15,7 @@ export function FilterBar({ children }: { children: ReactNode }) {
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {
-  return <div className="desk-empty">{children}</div>;
+  return <div className="desk-empty flex flex-1 items-center justify-center">{children}</div>;
 }
 
 export function FilterField({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
@@ -29,6 +29,9 @@ export function FilterField({ label, children, className }: { label: string; chi
 
 export const selectClass =
   "deck-select h-9 w-full min-w-0 rounded-md border border-[#d5e3df] bg-white px-2.5 text-[13px] text-[#102b3a] shadow-[0_1px_0_rgb(16_43_58/0.03)] outline-none focus:border-[#00a78e] focus:ring-2 focus:ring-[#00a78e]/15";
+
+export const readonlyClass =
+  "flex h-9 w-full min-w-0 items-center truncate rounded-md border border-[#e1ebe8] bg-[#f7faf9] px-2.5 text-[13px] text-[#102b3a]";
 
 export const actionClass =
   "inline-flex h-9 min-w-[150px] shrink-0 items-center justify-center rounded-md bg-[#00a78e] px-5 text-[13px] font-bold text-white shadow-[0_1px_2px_rgb(0_72_112/0.12)] transition hover:bg-[#008673] disabled:cursor-not-allowed disabled:opacity-50 lg:ml-auto";

@@ -92,12 +92,12 @@ function softened(style: ReturnType<typeof styleForBasemap>) {
   return { ...style, layers: style.layers.map((layer) => (layer.type === "raster" ? { ...layer, paint: { ...layer.paint, "raster-saturation": -0.4, "raster-contrast": -0.1, "raster-brightness-min": 0.3 } } : layer)) };
 }
 
-function sitePin() {
+function sitePin(name: string) {
   const el = document.createElement("div");
   el.className = "relative h-3 w-3 rounded-full border border-[#06466c] bg-[#3fa119]";
   const label = document.createElement("span");
   label.className = "absolute left-5 top-1/2 -translate-y-1/2 whitespace-nowrap text-[13px] font-bold text-[#3fa119] [text-shadow:0_0_3px_#fff,0_0_3px_#fff]";
-  label.textContent = "Site pin";
+  label.textContent = name;
   el.appendChild(label);
   return el;
 }
@@ -422,7 +422,7 @@ export function LocationMap({
       markersRef.current = [];
 
       markersRef.current.push(
-        new Marker(simple ? { element: sitePin(), anchor: "center" } : { element: centerPin(), anchor: "bottom" })
+        new Marker(simple ? { element: sitePin(center.label || "Site"), anchor: "center" } : { element: centerPin(), anchor: "bottom" })
           .setLngLat([center.lon, center.lat])
           .addTo(map)
       );
@@ -488,7 +488,7 @@ export function LocationMap({
     syncRef.current = sync;
     // Sources exist after the first paint even while tiles are still loading.
     if (map.getSource("radius") || map.isStyleLoaded()) sync();
-  }, [center.lat, center.lon, radiusKm, talukas, napierTalukas, pellets, closed, plants, demand, showBhuvan, bhuvanLayer, simple]);
+  }, [center.lat, center.lon, center.label, radiusKm, talukas, napierTalukas, pellets, closed, plants, demand, showBhuvan, bhuvanLayer, simple]);
 
   // Ring and label the hovered and inspected talukas without rebuilding the layers.
   useEffect(() => {

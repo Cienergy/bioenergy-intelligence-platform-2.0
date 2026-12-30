@@ -55,6 +55,17 @@ export function distanceToPipelineKm(
   return fallbackKm ?? null;
 }
 
+/** Distance to the closest traced pipeline, or the named-pipeline fallback when no route is traced. */
+export function nearestPipelineKm(
+  point: { lat: number; lon: number },
+  pipelineName?: string | null,
+  fallbackKm: number | null | undefined = null
+) {
+  const nearest = nearestPipeline(point.lat, point.lon);
+  if (nearest) return nearest.km;
+  return distanceToPipelineKm(point, pipelineName, fallbackKm);
+}
+
 /** Closest traced pipeline to a location, and the distance to it. */
 export function nearestPipeline(lat: number, lon: number) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
