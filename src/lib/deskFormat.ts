@@ -74,6 +74,9 @@ export function dash(value: string | number | null | undefined) {
 export const CBG_DAYS = 340;
 export const PELLET_DAYS = 300;
 
+/** Catchment radii offered on the desk, in kilometres. */
+export const FEED_RADII = [25, 40, 50, 60, 75, 100, 125, 150, 175, 200];
+
 export function tpdToKtpa(tpd: number | null | undefined, days = CBG_DAYS) {
   return ((tpd || 0) * days) / 1000;
 }

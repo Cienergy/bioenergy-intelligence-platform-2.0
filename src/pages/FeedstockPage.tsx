@@ -18,6 +18,7 @@ import {
   km,
   qty,
   CBG_DAYS,
+  FEED_RADII,
   PELLET_DAYS,
   tpdToKtpa,
   withKtpa,
@@ -34,8 +35,6 @@ import { fmt } from "../lib/utils";
 const LocationMap = lazy(() => import("../components/LocationMap").then((m) => ({ default: m.LocationMap })));
 const PointsMap = lazy(() => import("../components/PointsMap").then((m) => ({ default: m.PointsMap })));
 
-const RADII = [25, 40, 50, 60, 75, 100];
-
 type View = "map" | "biomass" | "cbg" | "sbf" | "gas";
 
 function plantFeedTpd(plant: { feedstockTpd: number | null; capacityTpd: number | null }) {
@@ -47,7 +46,7 @@ function plantFeedTpd(plant: { feedstockTpd: number | null; capacityTpd: number 
 
 export function FeedstockPage() {
   const { data, params, mode, loading, error } = useData();
-  const { pinSite, site } = useSite();
+  const { pinSite, setRadius, site } = useSite();
   const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState<View>("map");
   const [constructionChoice, setIncludeConstruction] = useState(false);
@@ -230,8 +229,16 @@ export function FeedstockPage() {
           </select>
         </FilterField>
         <FilterField label="Feedstock radius" className="min-w-[130px] max-w-[130px]">
-          <select className={selectClass} value={String(radiusKm)} onChange={(e) => setParam({ state, district, taluka: tehsil, radius: e.target.value })}>
-            {RADII.map((km) => (
+          <select
+            className={selectClass}
+            value={String(radiusKm)}
+            onChange={(e) => {
+              const radius = e.target.value;
+              setParam({ state, district, taluka: tehsil, radius });
+              if (site && site.state === state && site.district === district) setRadius(Number(radius));
+            }}
+          >
+            {FEED_RADII.map((km) => (
               <option key={km} value={km}>
                 {km} Km
               </option>

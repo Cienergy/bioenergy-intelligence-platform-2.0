@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { actionClass, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
-import { tpdToKtpa, withKtpa } from "../lib/deskFormat";
+import { FEED_RADII, tpdToKtpa, withKtpa } from "../lib/deskFormat";
 import { priceFor, stateCodeOf } from "../lib/feedCatalog";
 import { DEFAULT_SCAN_FILTERS, suggestTalukaLocations, type TalukaSuggestion } from "../lib/scanLocations";
 import { bandFromScore } from "../lib/screening";
@@ -11,8 +11,6 @@ import { matchesMedia } from "../lib/useMediaQuery";
 import { cn, fmt } from "../lib/utils";
 
 const ScanMap = lazy(() => import("../components/ScanMap").then((m) => ({ default: m.ScanMap })));
-
-const RADII = [25, 40, 50, 60, 75, 100];
 
 function scoreFor(row: TalukaSuggestion, priority: string) {
   if (priority === "feedstock") return Math.min(100, Math.round(row.biomassInRadiusKtpa));
@@ -139,7 +137,7 @@ export function ScoringPage() {
         </FilterField>
         <FilterField label="Feed radius" className="min-w-[110px] max-w-[120px]">
           <select className={selectClass} value={String(radiusKm)} onChange={(e) => setRadiusKm(Number(e.target.value))}>
-            {RADII.map((km) => (
+            {FEED_RADII.map((km) => (
               <option key={km} value={km}>
                 {km} Km
               </option>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActionButton, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
-import { CBG_DAYS, feedLabel, ktpa, PELLET_DAYS, tpdToKtpa, withKtpa } from "../lib/deskFormat";
+import { CBG_DAYS, FEED_RADII, feedLabel, ktpa, PELLET_DAYS, tpdToKtpa, withKtpa } from "../lib/deskFormat";
 import { FEED_BY_ID, priceFor, stateCodeOf, type FeedId } from "../lib/feedCatalog";
 import { rankFeeds } from "../lib/feedRank";
 import { harvestWindow } from "../lib/feedSeason";
@@ -15,7 +15,6 @@ import { findDistrictInState, matchesState, type Taluka } from "../lib/types";
 import { useSiteCatchment } from "../lib/useSiteCatchment";
 import { cn, fmt } from "../lib/utils";
 
-const RADII = [25, 40, 50, 60, 75, 100];
 const STEPS = [
   { id: "feed", label: "Select Feed Configuration" },
   { id: "plant", label: "Select Plant Configuration" },
@@ -151,7 +150,7 @@ export function PlantConfigPage() {
         </FilterField>
         <FilterField label="Feedstock radius" className="min-w-[130px] max-w-[130px]">
           <select className={selectClass} value={String(radiusKm)} onChange={(e) => (site ? setRadius(Number(e.target.value)) : setDraftRadius(Number(e.target.value)))}>
-            {RADII.map((km) => <option key={km} value={km}>{km} Km</option>)}
+            {FEED_RADII.map((km) => <option key={km} value={km}>{km} Km</option>)}
           </select>
         </FilterField>
         <ActionButton onClick={createDesign} disabled={!site || !chosenDistrict || !feeds.length}>

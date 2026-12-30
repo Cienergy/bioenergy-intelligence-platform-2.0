@@ -506,7 +506,7 @@ function Economics({ product }: { product: EconProduct }) {
             {levels.map(({ shift, grid }, n) => {
               const tag = n ? ` at CAPEX ${shift}%` : "";
               return (
-              <div key={n} className="flex h-full min-w-[680px] snap-start flex-col px-4 pb-2 pt-2">
+                <div key={n} className="flex h-full min-w-[860px] snap-start flex-col px-4 pb-2 pt-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="deck-label">
                     {shift === 0 ? "CAPEX base level" : (
