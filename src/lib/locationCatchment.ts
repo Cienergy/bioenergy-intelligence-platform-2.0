@@ -16,6 +16,7 @@ import type {
 import { normalizeStateName } from "./types";
 import { isOperational } from "./deskFormat";
 import { placePlant } from "./plantPlacement";
+import { distanceToPipelineKm } from "./pipelineDistance";
 import { fmt, haversineKm } from "./utils";
 
 export type CropLine = {
@@ -241,7 +242,7 @@ export function buildLocationCatchment(opts: {
   const isPellet = mode === "pellet";
   const competitors = isPellet ? pelletsIn.length : plantsIn.filter((plant) => isOperational(plant.status)).length;
 
-  const pipelineKm = host.pipelineDistanceKm ?? null;
+  const pipelineKm = distanceToPipelineKm(center, host.pipelineName, host.pipelineDistanceKm);
   const pipelineOk =
     !!host.flagNearestPipeline ||
     (pipelineKm != null && pipelineKm <= params.pipelineCascadeKm) ||

@@ -8,6 +8,7 @@ import type {
 import { matchesState, normalizeStateName } from "./types";
 import type { GasCatchment } from "./gasCatchment";
 import { assessCaps, type CapsLevel } from "./caps";
+import { districtPipelineKm } from "./pipelineDistance";
 import { fmt } from "./utils";
 
 export type PillarLevel = "high" | "med" | "low";
@@ -129,7 +130,7 @@ export function assessDistrictCbg(
   bioPts = Math.min(100, bioPts);
 
   let pipePts = 0;
-  const dist = d.pipelineDistanceKm;
+  const dist = districtPipelineKm(d);
   if (d.flagNearestPipeline) pipePts += 25;
   if (dist != null) {
     if (dist <= params.pipelineDirectKm) pipePts += 55;
@@ -297,7 +298,8 @@ export function assessDistrictPellet(d: District, params: ControlParams): Feasib
 
   let logisticsPts = 40;
   if (saws >= 5 || mills >= 1) logisticsPts += 25;
-  if (d.pipelineDistanceKm != null && d.pipelineDistanceKm <= params.pipelineCascadeKm) logisticsPts += 15;
+  const pipelineKm = districtPipelineKm(d);
+  if (pipelineKm != null && pipelineKm <= params.pipelineCascadeKm) logisticsPts += 15;
   if (d.hasLocationCoverage) logisticsPts += 15;
   logisticsPts = Math.min(100, logisticsPts);
 
@@ -362,7 +364,7 @@ export function assessDistrictPellet(d: District, params: ControlParams): Feasib
       metrics: [
         { label: "Talukas mapped", value: String(d.talukaCount ?? 0) },
         { label: "Sawmills", value: String(saws) },
-        { label: "Pipeline distance", value: d.pipelineDistanceKm != null ? `${fmt(d.pipelineDistanceKm, 0)} km` : "—" },
+        { label: "Pipeline distance", value: pipelineKm != null ? `${fmt(pipelineKm, 0)} km` : "—" },
         { label: "Bhuvan check", value: d.bhuvanBadge || "—" },
       ],
     },
