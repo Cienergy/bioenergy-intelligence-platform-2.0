@@ -40,8 +40,14 @@ export function CarbonMrvPage() {
     <div className="fit-page">
       <PageHeading title="Carbon & MRV" />
       <FilterBar>
-        <FilterField label="Tehsil" className="lg:max-w-[280px]">
-          <div className={selectClass + " flex items-center"}>{site ? `${site.label}, ${site.district}` : "—"}</div>
+        <FilterField label="State" className="lg:max-w-[170px]">
+          <div className={selectClass + " flex items-center"}>{site?.state || "—"}</div>
+        </FilterField>
+        <FilterField label="District" className="lg:max-w-[160px]">
+          <div className={selectClass + " flex items-center"}>{site?.district || "—"}</div>
+        </FilterField>
+        <FilterField label="Tehsil" className="lg:max-w-[180px]">
+          <div className={selectClass + " flex items-center"}>{site?.taluka || site?.label || "—"}</div>
         </FilterField>
         <FilterField label="Plant capacity" className="max-w-[160px]">
           <div className={selectClass + " flex items-center"}>{withKtpa(tpdToKtpa(target, product === "cbg" ? CBG_DAYS : PELLET_DAYS))}</div>

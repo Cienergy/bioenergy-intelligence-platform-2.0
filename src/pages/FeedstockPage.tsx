@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   ActionButton,
@@ -27,9 +27,9 @@ import {
 } from "../lib/deskFormat";
 import { buildLocationCatchment } from "../lib/locationCatchment";
 import { defaultTaluka, findTaluka, talukasForDistrict } from "../lib/talukaSelect";
-import { distanceToPipelineKm, pipelineRoute } from "../lib/pipelineDistance";
+import { distanceToPipelineKm, nearestPipeline, pipelineRoute } from "../lib/pipelineDistance";
 import { findDistrictInState, matchesState } from "../lib/types";
-import { useSite } from "../lib/SiteContext";
+import { siteId, siteKey, useSite } from "../lib/SiteContext";
 import { fmt } from "../lib/utils";
 
 const LocationMap = lazy(() => import("../components/LocationMap").then((m) => ({ default: m.LocationMap })));
@@ -46,7 +46,8 @@ function plantFeedTpd(plant: { feedstockTpd: number | null; capacityTpd: number 
 
 export function FeedstockPage() {
   const { data, params, mode, loading, error } = useData();
-  const { pinSite, setRadius, site } = useSite();
+  const { pinSite, setRadius, site, pins, activateSite } = useSite();
+  const followedSite = useRef("");
   const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState<View>("map");
   const [constructionChoice, setIncludeConstruction] = useState(false);
@@ -58,13 +59,13 @@ export function FeedstockPage() {
     return [...names].sort((a, b) => a.localeCompare(b));
   }, [data]);
 
-  // Returning through the sidebar restores the active site.
-  const restored = site && !searchParams.get("state") && !searchParams.get("district") ? site : null;
-  const restoredDistrict = restored && data ? findDistrictInState(data.districts, restored.state, restored.district) : null;
-  const state = searchParams.get("state") || restoredDistrict?.state || (states.includes("Uttar Pradesh") ? "Uttar Pradesh" : states[0] || "");
-  const district = searchParams.get("district") || restoredDistrict?.district || "";
-  const tehsil = searchParams.get("taluka") || (restoredDistrict ? restored?.taluka : "") || "";
-  const radiusKm = Number(searchParams.get("radius") || restored?.radiusKm || 60) || 60;
+  // Follow the active site when the page opens, and keep later filter edits as a draft until assessment.
+  const followSite = Boolean(site && !searchParams.get("state") && !searchParams.get("district"));
+  const restoredDistrict = followSite && site && data ? findDistrictInState(data.districts, site.state, site.district) : null;
+  const state = (followSite && site ? site.state : searchParams.get("state")) || restoredDistrict?.state || (states.includes("Uttar Pradesh") ? "Uttar Pradesh" : states[0] || "");
+  const district = (followSite && site ? site.district : searchParams.get("district")) || restoredDistrict?.district || "";
+  const tehsil = (followSite && site ? site.taluka : searchParams.get("taluka")) || "";
+  const radiusKm = Number((followSite && site ? site.radiusKm : searchParams.get("radius")) || site?.radiusKm || 60) || 60;
 
   const districts = useMemo(
     () => (data?.districts || []).filter((d) => matchesState(d.state, state) && d.district).sort((a, b) => (a.district || "").localeCompare(b.district || "")),
@@ -75,9 +76,9 @@ export function FeedstockPage() {
     [data, state, district]
   );
 
-  const assessed = Boolean((restoredDistrict || (searchParams.get("lat") && searchParams.get("lon"))) && district);
-  const lat = restoredDistrict && restored ? restored.lat : Number(searchParams.get("lat"));
-  const lon = restoredDistrict && restored ? restored.lon : Number(searchParams.get("lon"));
+  const lat = followSite && site ? site.lat : Number(searchParams.get("lat"));
+  const lon = followSite && site ? site.lon : Number(searchParams.get("lon"));
+  const assessed = Boolean(district && Number.isFinite(lat) && Number.isFinite(lon));
 
   const host = data && district ? findDistrictInState(data.districts, state, district) : null;
   const catchment = useMemo(() => {
@@ -102,21 +103,64 @@ export function FeedstockPage() {
     () => (Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, label: tehsil || district } : null),
     [lat, lon, tehsil, district]
   );
+  const nearest = useMemo(
+    () => (pipelinePin ? nearestPipeline(pipelinePin.lat, pipelinePin.lon) : null),
+    [pipelinePin]
+  );
   const pipelines = useMemo(() => {
     if (!data || !host) return [];
     const stateCode = (host.stateCode || "").toUpperCase();
     return (data.pipelines || []).filter((pipe) => {
       const statesText = `${pipe.states || ""} ${pipe.districts || ""}`.toUpperCase();
-      return !stateCode || statesText.includes(stateCode) || (pipe.name || "") === host.pipelineName;
+      return !stateCode || statesText.includes(stateCode) || (pipe.name || "") === host.pipelineName || (pipe.name || "") === nearest?.name;
     });
-  }, [data, host]);
+  }, [data, host, nearest]);
+
+  useEffect(() => {
+    setPipelineName("");
+  }, [lat, lon]);
+
+  useEffect(() => {
+    const urlLat = Number(searchParams.get("lat"));
+    const urlLon = Number(searchParams.get("lon"));
+    if (Number.isFinite(urlLat) && Number.isFinite(urlLon) && site) {
+      const match = pins.find((pin) => Math.abs(pin.lat - urlLat) < 0.0002 && Math.abs(pin.lon - urlLon) < 0.0002);
+      if (match && siteId(match) !== siteId(site)) {
+        activateSite(siteId(match));
+        return;
+      }
+    }
+    if (!site) return;
+    const stamp = `${siteKey(site)}|${site.taluka || ""}`;
+    if (followedSite.current === stamp) return;
+    followedSite.current = stamp;
+    const same =
+      searchParams.get("state") === site.state &&
+      searchParams.get("district") === site.district &&
+      (searchParams.get("taluka") || "") === (site.taluka || "") &&
+      (searchParams.get("radius") || String(site.radiusKm)) === String(site.radiusKm) &&
+      searchParams.get("lat") === String(site.lat) &&
+      searchParams.get("lon") === String(site.lon);
+    if (same) return;
+    setSearchParams({
+      state: site.state,
+      district: site.district,
+      taluka: site.taluka || "",
+      radius: String(site.radiusKm),
+      lat: String(site.lat),
+      lon: String(site.lon),
+    });
+  }, [site, pins, searchParams, activateSite, setSearchParams]);
 
   const setParam = (patch: Record<string, string>) => {
     const next = new URLSearchParams(searchParams);
-    if (restoredDistrict && restored) {
+    if (followSite && site) {
+      next.set("state", site.state);
+      next.set("district", site.district);
+      next.set("taluka", site.taluka || "");
       next.set("radius", String(radiusKm));
-      next.set("lat", String(restored.lat));
-      next.set("lon", String(restored.lon));
+      next.set("lat", String(site.lat));
+      next.set("lon", String(site.lon));
     }
     for (const [key, value] of Object.entries(patch)) {
       if (value) next.set(key, value);
@@ -151,11 +195,11 @@ export function FeedstockPage() {
       lat: String(pinLat),
       lon: String(pinLon),
     });
-    setPipelineName(hostDistrict.pipelineName || "");
+    setPipelineName("");
     setView("map");
   };
 
-  const selectedPipeline = pipelines.find((pipe) => pipe.name === (pipelineName || host?.pipelineName)) || null;
+  const selectedPipeline = pipelines.find((pipe) => pipe.name === (pipelineName || nearest?.name || host?.pipelineName)) || null;
   const pipelineLine = pipelineRoute(selectedPipeline?.name);
   const pipelineLines = useMemo(
     () => (pipelineLine && selectedPipeline?.name ? [{ id: selectedPipeline.name, coordinates: pipelineLine, color: "#0b6b4f", width: 3.5 }] : []),
@@ -169,9 +213,9 @@ export function FeedstockPage() {
   }, [pipelineLine, pipelinePin]);
   const pipelineKm = useMemo(() => {
     if (!pipelinePin || !selectedPipeline?.name) return null;
-    const fallback = selectedPipeline.name === host?.pipelineName ? host?.pipelineDistanceKm : null;
+    const fallback = selectedPipeline.name === nearest?.name ? nearest.km : selectedPipeline.name === host?.pipelineName ? host?.pipelineDistanceKm : null;
     return distanceToPipelineKm(pipelinePin, selectedPipeline.name, fallback);
-  }, [pipelinePin, selectedPipeline, host]);
+  }, [pipelinePin, selectedPipeline, nearest, host]);
 
   if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
@@ -417,7 +461,7 @@ export function FeedstockPage() {
                 </dl>
                 <label className="mt-3 block deck-label">
                   Pipeline
-                  <select className={`${selectClass} mt-1 font-normal normal-case tracking-normal`} value={pipelineName || host?.pipelineName || ""} onChange={(e) => setPipelineName(e.target.value)}>
+                  <select className={`${selectClass} mt-1 font-normal normal-case tracking-normal`} value={pipelineName || nearest?.name || host?.pipelineName || ""} onChange={(e) => setPipelineName(e.target.value)}>
                     <option value="">Select Pipeline</option>
                     {pipelines.map((pipe) => (
                       <option key={`${pipe.entity}-${pipe.name}`} value={pipe.name || ""}>

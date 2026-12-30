@@ -35,10 +35,10 @@ const MAP_BANDS: [Band, string][] = [
 
 export function ScoringPage() {
   const { data, mode, loading, error, params } = useData();
-  const { pinSite, pins, site, activateSite } = useSite();
-  const [state, setState] = useState("All India");
+  const { pinSite, pins, site, activateSite, setRadius } = useSite();
+  const [state, setState] = useState(site?.state || "All India");
   const [priority, setPriority] = useState("score");
-  const [radiusKm, setRadiusKm] = useState(60);
+  const [radiusKm, setRadiusKm] = useState(site?.radiusKm || 60);
   const [view, setView] = useState<"list" | "map">("list");
   const [mapBand, setMapBand] = useState<Band | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -62,7 +62,7 @@ export function ScoringPage() {
         mode,
         minBiomassKtpa: params.netBiomassSurplusKtpa,
       };
-      const next = suggestTalukaLocations(
+      const ranked = suggestTalukaLocations(
         data.talukas || [],
         data.districts,
         data.plants,
@@ -72,13 +72,23 @@ export function ScoringPage() {
         params
       )
         .map((row) => ({ ...row, rankScore: scoreFor(row, priority) }))
-        .sort((a, b) => b.rankScore - a.rankScore)
-        .slice(0, 40);
+        .sort((a, b) => b.rankScore - a.rankScore);
+      const siteIdForScan = site?.taluka ? `${site.state}|${site.district}|${site.taluka}` : "";
+      const siteRow = siteIdForScan ? ranked.find((row) => row.id === siteIdForScan) : null;
+      const next = ranked.slice(0, 40);
+      if (siteRow && !next.some((row) => row.id === siteRow.id)) next.unshift(siteRow);
       setRows(next);
+      if (siteIdForScan) setSelectedId(siteIdForScan);
       setRanking(false);
     }, 0);
     return () => window.clearTimeout(handle);
-  }, [data, state, radiusKm, mode, params, priority]);
+  }, [data, state, radiusKm, mode, params, priority, site?.state, site?.district, site?.taluka]);
+
+  useEffect(() => {
+    if (!site) return;
+    setState(site.state);
+    setRadiusKm(site.radiusKm);
+  }, [site?.state, site?.district, site?.taluka, site?.radiusKm]);
 
   const bands = MAP_BANDS.filter(([band]) => rows.some((row) => bandFromScore(row.rankScore) === band));
   const shownBand = (bands.find(([band]) => band === mapBand) ?? bands[0])?.[0] ?? "High";
@@ -136,7 +146,11 @@ export function ScoringPage() {
           </select>
         </FilterField>
         <FilterField label="Feed radius" className="min-w-[110px] max-w-[120px]">
-          <select className={selectClass} value={String(radiusKm)} onChange={(e) => setRadiusKm(Number(e.target.value))}>
+          <select className={selectClass} value={String(radiusKm)} onChange={(e) => {
+            const next = Number(e.target.value);
+            setRadiusKm(next);
+            if (site) setRadius(next);
+          }}>
             {FEED_RADII.map((km) => (
               <option key={km} value={km}>
                 {km} Km

@@ -34,8 +34,8 @@ import { savePlantCase, usePlantCase } from "../lib/plantCase";
 import { useInventory, type InventoryConfig } from "../lib/plantInventory";
 import { DEFAULT_ASSUMPTIONS, type ProjectReturns, type ReturnAssumptions } from "../lib/projectReturns";
 import { siteKey, useSite } from "../lib/SiteContext";
-import { defaultTaluka } from "../lib/talukaSelect";
-import { matchesState } from "../lib/types";
+import { defaultTaluka, talukasForDistrict } from "../lib/talukaSelect";
+import { findDistrictInState, matchesState, type Taluka } from "../lib/types";
 import { useSiteCatchment } from "../lib/useSiteCatchment";
 import { cn, fmt, fmtCr } from "../lib/utils";
 
@@ -163,6 +163,21 @@ function Economics({ product }: { product: EconProduct }) {
   };
 
   const states = useMemo(() => [...new Set((data?.districts || []).map((d) => d.state).filter(Boolean) as string[])].sort(), [data]);
+  const districts = useMemo(
+    () => (data?.districts || []).filter((d) => matchesState(d.state, district?.state || "") && d.district).sort((a, b) => (a.district || "").localeCompare(b.district || "")),
+    [data, district?.state]
+  );
+  const tehsils = useMemo(
+    () => (data && district ? talukasForDistrict(data.talukas || [], data.districts, district.state || "", district.district || "") : []),
+    [data, district]
+  );
+  const choosePlace = (state: string, districtName: string, tehsil?: Taluka) => {
+    if (!data) return;
+    const host = findDistrictInState(data.districts, state, districtName);
+    const row = tehsil || defaultTaluka(data.talukas || [], data.districts, host);
+    if (!host || row?.lat == null || row.lon == null) return;
+    replaceSite({ state, district: districtName, taluka: row.taluka || undefined, lat: row.lat, lon: row.lon, radiusKm: site?.radiusKm ?? 60, label: row.taluka || districtName, source: "location" });
+  };
   const chooseState = (state: string) => {
     if (!data) return;
     // A state-only choice lands on that state's best-supplied district.
@@ -262,9 +277,21 @@ function Economics({ product }: { product: EconProduct }) {
       ) : null}
       <FilterBar>
         <FilterField label="State" className="lg:max-w-[160px]">
-          <select className={selectClass} value={district?.state || ""} title={district?.district || undefined} onChange={(e) => chooseState(e.target.value)}>
+          <select className={selectClass} value={district?.state || ""} onChange={(e) => chooseState(e.target.value)}>
             {district ? null : <option value="">Select State</option>}
             {states.map((s) => <option key={s}>{s}</option>)}
+          </select>
+        </FilterField>
+        <FilterField label="District" className="lg:max-w-[160px]">
+          <select className={selectClass} value={district?.district || ""} disabled={!district} onChange={(e) => choosePlace(district?.state || "", e.target.value)}>
+            {district ? null : <option value="">Select District</option>}
+            {districts.map((row) => <option key={row.district}>{row.district}</option>)}
+          </select>
+        </FilterField>
+        <FilterField label="Tehsil" className="lg:max-w-[170px]">
+          <select className={selectClass} value={site?.taluka || ""} disabled={!district} onChange={(e) => choosePlace(district?.state || "", district?.district || "", tehsils.find((row) => row.taluka === e.target.value))}>
+            {site?.taluka ? null : <option value="">Select Tehsil</option>}
+            {tehsils.map((row) => <option key={row.taluka}>{row.taluka}</option>)}
           </select>
         </FilterField>
         <FilterField label="Plant capacity" className="lg:max-w-[130px]">

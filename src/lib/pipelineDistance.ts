@@ -55,6 +55,18 @@ export function distanceToPipelineKm(
   return fallbackKm ?? null;
 }
 
+/** Closest traced pipeline to a location, and the distance to it. */
+export function nearestPipeline(lat: number, lon: number) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  let best: { name: string; km: number } | null = null;
+  for (const [name, lines] of ROUTES) {
+    const km = distanceToLinesKm(lat, lon, lines);
+    if (km == null) continue;
+    if (!best || km < best.km) best = { name, km };
+  }
+  return best;
+}
+
 export function districtPipelineKm(district: {
   lat?: number | null;
   lon?: number | null;
