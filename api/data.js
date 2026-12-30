@@ -1,7 +1,9 @@
 /**
  * GET /api/data?file=bootstrap|dataset|summary — the desk dataset.
+ * Bootstrap and dataset are served only to a signed-in viewer.
  */
 import { gzipSync } from "node:zlib";
+import { getIdentity } from "../cursor/identity.ts";
 import BOOTSTRAP_JSON from "../server/data/bootstrap.js";
 import DATASET_JSON from "../server/data/dataset.js";
 
@@ -51,15 +53,54 @@ function publicSummary() {
   return summary;
 }
 
+function packedBody(body, accept) {
+  const raw = Buffer.from(body);
+  if (raw.length <= 1024 || !String(accept || "").includes("gzip")) {
+    return { bytes: raw, gzip: false };
+  }
+  let packed = gzipCache.get(body);
+  if (!packed) {
+    packed = gzipSync(raw);
+    gzipCache.set(body, packed);
+  }
+  return { bytes: packed, gzip: true };
+}
+
+async function payloadFor(file, signedIn) {
+  if (file === "summary") {
+    return { status: 200, body: publicSummary(), cache: "public, max-age=3600" };
+  }
+  if (!signedIn) {
+    return { status: 401, body: JSON.stringify({ ok: false, error: "Sign in to open the desk." }), cache: "private, no-store" };
+  }
+  const body = FILES[file];
+  if (!body) {
+    return { status: 400, body: JSON.stringify({ ok: false, error: "file must be summary, bootstrap or dataset" }), cache: "no-store" };
+  }
+  return { status: 200, body, cache: "private, no-store" };
+}
+
 async function handler(req, res) {
   const url = new URL(req.url || "", "http://local");
   const file = url.searchParams.get("file") || "";
-  if (file === "summary") {
-    return sendJson(req, res, 200, publicSummary(), "public, max-age=3600");
-  }
-  const body = FILES[file];
-  if (!body) return json(req, res, 400, { ok: false, error: "file must be summary, bootstrap or dataset" });
-  return sendJson(req, res, 200, body, "private, max-age=300");
+  const identity = await getIdentity(req);
+  const payload = await payloadFor(file, identity.verified);
+  if (payload.status !== 200) return json(req, res, payload.status, JSON.parse(payload.body));
+  return sendJson(req, res, 200, payload.body, payload.cache);
+}
+
+export async function GET(request) {
+  const file = new URL(request.url).searchParams.get("file") || "";
+  const identity = await getIdentity(request);
+  const payload = await payloadFor(file, identity.verified);
+  const packed = packedBody(payload.body, request.headers.get("accept-encoding"));
+  const headers = {
+    "Content-Type": "application/json",
+    "Cache-Control": payload.cache,
+    Vary: "Accept-Encoding",
+  };
+  if (packed.gzip) headers["Content-Encoding"] = "gzip";
+  return new Response(packed.bytes, { status: payload.status, headers });
 }
 
 export default handler;
