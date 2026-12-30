@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
+import { useAuth } from "../lib/AuthContext";
 import { useData } from "../lib/DataContext";
 import { siteId, useSite } from "../lib/SiteContext";
 import { moduleForPath, PLATFORM_MODULES } from "../lib/modules";
@@ -8,6 +9,7 @@ import { cn } from "../lib/utils";
 
 export function Layout() {
   const { mode, setMode, ensureDataset } = useData();
+  const { logout } = useAuth();
   const { pins, site, activateSite, unpinSite } = useSite();
   const { pathname } = useLocation();
   const active = moduleForPath(pathname);
@@ -46,6 +48,9 @@ export function Layout() {
               Pellets
             </button>
           </div>
+          <button type="button" className="rounded-md px-2 py-1 text-xs font-bold text-[#004870] hover:bg-[#f4f7f6]" onClick={() => void logout()}>
+            Sign out
+          </button>
         </div>
       </header>
 

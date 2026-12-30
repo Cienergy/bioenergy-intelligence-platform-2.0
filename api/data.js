@@ -3,7 +3,8 @@
  * Bootstrap and dataset are served only to a signed-in viewer.
  */
 import { gzipSync } from "node:zlib";
-import { getIdentity } from "../cursor/identity.ts";
+import { deskViewer } from "../server/session.js";
+import { nodeRequest } from "../server/webHandler.js";
 import BOOTSTRAP_JSON from "../server/data/bootstrap.js";
 import DATASET_JSON from "../server/data/dataset.js";
 
@@ -83,16 +84,14 @@ async function payloadFor(file, signedIn) {
 async function handler(req, res) {
   const url = new URL(req.url || "", "http://local");
   const file = url.searchParams.get("file") || "";
-  const identity = await getIdentity(req);
-  const payload = await payloadFor(file, identity.verified);
+  const payload = await payloadFor(file, Boolean(await deskViewer(req)));
   if (payload.status !== 200) return json(req, res, payload.status, JSON.parse(payload.body));
   return sendJson(req, res, 200, payload.body, payload.cache);
 }
 
 export async function GET(request) {
   const file = new URL(request.url).searchParams.get("file") || "";
-  const identity = await getIdentity(request);
-  const payload = await payloadFor(file, identity.verified);
+  const payload = await payloadFor(file, Boolean(await deskViewer(nodeRequest(request))));
   const packed = packedBody(payload.body, request.headers.get("accept-encoding"));
   const headers = {
     "Content-Type": "application/json",

@@ -3,7 +3,9 @@
  * Without a key (local dev, static hosting) it answers with sample readings.
  * Live lookups run only for a signed-in viewer. Anyone else gets the sample.
  */
-import { getIdentity } from "../cursor/identity.ts";
+import { deskViewer } from "../server/session.js";
+import { nodeRequest } from "../server/webHandler.js";
+
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
@@ -201,15 +203,13 @@ async function bundleFor(url, signedIn, caller) {
 
 async function handler(req, res) {
   const url = new URL(req.url || "", "http://local");
-  const identity = await getIdentity(req);
-  const result = await bundleFor(url, identity.verified, clientKey(req));
+  const result = await bundleFor(url, Boolean(await deskViewer(req)), clientKey(req));
   return json(res, result.status, result.body);
 }
 
 export async function GET(request) {
-  const identity = await getIdentity(request);
   const forwarded = String(request.headers.get("x-forwarded-for") || "").split(",")[0].trim();
-  const result = await bundleFor(new URL(request.url), identity.verified, forwarded || "local");
+  const result = await bundleFor(new URL(request.url), Boolean(await deskViewer(nodeRequest(request))), forwarded || "local");
   return Response.json(result.body, { status: result.status, headers: { "Cache-Control": "no-store" } });
 }
 

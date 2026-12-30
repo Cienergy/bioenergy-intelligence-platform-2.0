@@ -9,6 +9,7 @@
  * a generated temporary password is returned once and never stored in plain text.
  */
 import { sql } from "../server/db.js";
+import { runNodeHandler } from "../server/webHandler.js";
 import {
   hashPassword,
   isOwner,
@@ -174,4 +175,12 @@ export default handler;
 
 export async function usersHandler(req, res) {
   return handler(req, res);
+}
+
+export async function GET(request) {
+  return runNodeHandler(handler, request);
+}
+
+export async function POST(request) {
+  return runNodeHandler(handler, request);
 }

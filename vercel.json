@@ -3,6 +3,8 @@
     { "source": "/api/agro", "destination": "/api/agro" },
     { "source": "/api/bhuvan", "destination": "/api/bhuvan" },
     { "source": "/api/data", "destination": "/api/data" },
+    { "source": "/api/auth", "destination": "/api/auth" },
+    { "source": "/api/users", "destination": "/api/users" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
