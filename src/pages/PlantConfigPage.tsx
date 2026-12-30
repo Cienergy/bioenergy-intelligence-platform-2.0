@@ -3,9 +3,10 @@ import { ActionButton, FilterBar, FilterField, PageHeading, selectClass } from "
 import { useData } from "../lib/DataContext";
 import { CBG_DAYS, FEED_RADII, feedLabel, ktpa, PELLET_DAYS, tpdToKtpa, withKtpa } from "../lib/deskFormat";
 import { FEED_BY_ID, priceFor, stateCodeOf, type FeedId } from "../lib/feedCatalog";
+import { rankCrops, topCropFeeds } from "../lib/cropSuitability";
 import { rankFeeds } from "../lib/feedRank";
 import { harvestWindow } from "../lib/feedSeason";
-import { DEFAULT_DIGESTATE, DEFAULT_SIZE, DIGESTATE_OPTIONS, PACKAGING_OPTIONS, mixFromShares, normalise, PLANT_SIZES, topFeeds } from "../lib/economics";
+import { DEFAULT_DIGESTATE, DEFAULT_SIZE, DIGESTATE_OPTIONS, PACKAGING_OPTIONS, mixFromShares, normalise, PLANT_SIZES } from "../lib/economics";
 import { type MixLine, type ProductKind } from "../lib/plantDesign";
 import { useInventory } from "../lib/plantInventory";
 import { loadPlantCase, savePlantCase } from "../lib/plantCase";
@@ -53,6 +54,18 @@ export function PlantConfigPage() {
     () => rankFeeds(available, stateCode, district?.state, product === "pellet" ? "pellet" : "cbg", inventory.pelletPrices),
     [available, stateCode, district?.state, product, inventory.pelletPrices]
   );
+  const rankedCrops = useMemo(
+    () => rankCrops(available, {
+      stateCode,
+      state: district?.state,
+      mode: product === "pellet" ? "pellet" : "cbg",
+      pelletPrices: inventory.pelletPrices,
+      suitability: district?.energyCropSuitability,
+    }),
+    [available, stateCode, district?.state, district?.energyCropSuitability, product, inventory.pelletPrices]
+  );
+  const shownFeeds = topCropFeeds(rankedCrops, ranked);
+  const shownIds = shownFeeds.map((row) => row.id).join("|");
 
   const [feeds, setFeeds] = useState<FeedId[]>([]);
   const [shares, setShares] = useState<number[]>([40, 40, 20]);
@@ -87,9 +100,9 @@ export function PlantConfigPage() {
       setPackaging(saved.packaging || "Bags");
       return;
     }
-    setFeeds(topFeeds(ranked, kind).map((row) => row.id));
+    setFeeds(shownFeeds.map((row) => row.id));
     setTarget((t) => (PLANT_SIZES[kind].includes(t) ? t : DEFAULT_SIZE[kind]));
-  }, [key, product, ranked.map((row) => row.id).join("|")]);
+  }, [key, product, shownIds]);
 
   const outputShares = useMemo(() => normalise(feeds.map((id, i) => ({ id, share: shares[i] || 0 }))), [feeds, shares]);
   const mix: MixLine[] = useMemo(() => mixFromShares(outputShares, pool, kind, target, inventory), [outputShares, pool, kind, target, inventory]);
@@ -121,7 +134,6 @@ export function PlantConfigPage() {
   if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
 
-  const shownFeeds = topFeeds(ranked, kind);
   const days = product === "cbg" ? CBG_DAYS : PELLET_DAYS;
   const suitability = district?.energyCropSuitability || ((catchment?.napierKtpa || 0) > 0 ? "High" : "—");
   const pipeKm = catchment?.pipelineKm == null ? "—" : `${fmt(catchment.pipelineKm, 0)} Km`;
@@ -166,7 +178,7 @@ export function PlantConfigPage() {
             <div className="deck-bar">Feedstock & location intelligence</div>
             <div className="space-y-6 p-4">
               <div>
-                <div className="deck-label mb-2">Net available feedstocks</div>
+                <div className="deck-label mb-2">Top 3 crops</div>
                 <div className="space-y-2.5">
                   {shownFeeds.map((row) => (
                     <div key={row.id} className="grid grid-cols-[1.2fr_1fr_0.9fr] gap-2">

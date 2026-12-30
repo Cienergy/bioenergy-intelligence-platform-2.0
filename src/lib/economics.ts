@@ -1,5 +1,6 @@
 import { feedLabel, titleCase } from "./deskFormat";
 import { FEED_BY_ID, priceFor, stateCodeOf, type FeedId } from "./feedCatalog";
+import { rankCrops, topCropFeeds } from "./cropSuitability";
 import { rankFeeds } from "./feedRank";
 import { carbonForPlant } from "./plantCarbon";
 import type { PlantCase } from "./plantCase";
@@ -35,7 +36,12 @@ export const SENSITIVITY_SIZES: Record<EconProduct, number[]> = {
 export const DEFAULT_SHARES = [40, 40, 20];
 
 type Pool = { id: FeedId; availableKtpa: number }[];
-type Place = { state?: string | null; stateCode?: string | null; govSupport?: string | null };
+type Place = {
+  state?: string | null;
+  stateCode?: string | null;
+  govSupport?: string | null;
+  energyCropSuitability?: "High" | "Medium" | "Low" | null;
+};
 
 export function feedName(id: FeedId) {
   const label = feedLabel(FEED_BY_ID[id].label);
@@ -51,15 +57,17 @@ export function usableFeeds(pool: Pool, product: EconProduct) {
 }
 
 export function defaultShares(pool: Pool, product: EconProduct, place: Place, inv: InventoryConfig): FeedShare[] {
-  const top = topFeeds(rankFeeds(usableFeeds(pool, product), stateCodeOf(place.state, place.stateCode), place.state, product, inv.pelletPrices), product);
-  return normalise(top.map((row, i) => ({ id: row.id, share: DEFAULT_SHARES[i] })));
-}
-
-/** Best three feeds, passing over those too scarce to carry a fifth of the default plant. */
-export function topFeeds<T extends { availableKtpa: number; yieldTPerT: number }>(ranked: T[], product: EconProduct) {
-  const floor = ((DEFAULT_SIZE[product] * (product === "cbg" ? 340 : 300)) / 1000) * 0.2;
-  const ample = ranked.filter((row) => row.availableKtpa * row.yieldTPerT >= floor);
-  return [...ample, ...ranked.filter((row) => !ample.includes(row))].slice(0, 3);
+  const usable = usableFeeds(pool, product);
+  const code = stateCodeOf(place.state, place.stateCode);
+  const crops = rankCrops(usable, {
+    stateCode: code,
+    state: place.state,
+    mode: product,
+    pelletPrices: inv.pelletPrices,
+    suitability: place.energyCropSuitability,
+  });
+  const top = topCropFeeds(crops, rankFeeds(usable, code, place.state, product, inv.pelletPrices));
+  return normalise(top.map((row, i) => ({ id: row.id, share: DEFAULT_SHARES[i] ?? 0 })));
 }
 
 /** Merge duplicates and rescale to 100. */

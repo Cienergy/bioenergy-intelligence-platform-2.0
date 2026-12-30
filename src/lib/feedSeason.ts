@@ -10,6 +10,18 @@ export type HarvestWindow = {
 
 const NORTH_PADDY = "Oct – Nov";
 const DEFAULT_PADDY = "Oct – Dec";
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Months a residue is available. Year-round feeds count as 12. */
+export function harvestMonths(window: string) {
+  if (/year round/i.test(window)) return 12;
+  const parts = window.split(/\s*[–-]\s*/).map((part) => part.trim());
+  if (parts.length < 2) return 0;
+  const start = MONTHS.indexOf(parts[0]);
+  const end = MONTHS.indexOf(parts[1]);
+  if (start < 0 || end < 0) return 0;
+  return ((end - start + 12) % 12) + 1;
+}
 
 export function harvestWindow(id: FeedId, state: string | null | undefined): HarvestWindow {
   const north = /punjab|haryana|uttar pradesh|uttarakhand/i.test(state || "");

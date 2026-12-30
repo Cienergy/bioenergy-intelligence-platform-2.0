@@ -10,19 +10,22 @@ import { catchmentBounds } from "../lib/mapCamera";
 import { locationHref, siteId, useSite, type SelectedSite } from "../lib/SiteContext";
 import { findDistrictInState, matchesState, type Dataset } from "../lib/types";
 import { priceFor, stateCodeOf } from "../lib/feedCatalog";
+import { rankCrops } from "../lib/cropSuitability";
+import { catchmentFeedPool } from "../lib/districtFeed";
+import { useInventory } from "../lib/plantInventory";
 import { feedLabel, tpdToKtpa, withKtpa } from "../lib/deskFormat";
 import { cn, fmt } from "../lib/utils";
 
 const PIN_COLORS = ["#004870", "#008673", "#3fa119"];
 const LETTERS = ["A", "B", "C"];
 
-type Row = { delivered: number; score: number | null; pin: SelectedSite; catchment: LocationCatchment | null; id: string; color: string; letter: string };
+type Row = { delivered: number; score: number | null; pin: SelectedSite; catchment: LocationCatchment | null; topCrops: string; id: string; color: string; letter: string };
 
 type Metric = {
   label: string;
   hint?: string;
   value: (c: LocationCatchment, r: Row) => number | null;
-  show: (v: number, c: LocationCatchment) => ReactNode;
+  show: (v: number, c: LocationCatchment, r: Row) => ReactNode;
   better: "high" | "low" | null;
 };
 
@@ -60,6 +63,7 @@ function rankingScore(
 
 export function ComparePinsPage() {
   const { data, params, mode, loading, error } = useData();
+  const { inventory } = useInventory();
   const { site, pins, activateSite, unpinSite } = useSite();
   const [hoverId, setHoverId] = useState<string | null>(null);
   const isPellet = mode === "pellet";
@@ -84,11 +88,29 @@ export function ComparePinsPage() {
             mode,
           })
         : null;
+      const pool = catchment ? catchmentFeedPool(catchment, inventory) : [];
+      const ranked = rankCrops(pool, {
+        stateCode: stateCodeOf(district?.state, district?.stateCode),
+        state: pin.state,
+        mode,
+        pelletPrices: inventory.pelletPrices,
+        suitability: district?.energyCropSuitability,
+      });
+      const top = ranked.slice(0, 3);
       const delivered = district ? priceFor(stateCodeOf(district.state, district.stateCode), "paddy", {}) : 0;
       const score = rankingScore(data, pin, params.netBiomassSurplusKtpa, mode);
-      return { delivered, score, pin, catchment, id: siteId(pin), color: PIN_COLORS[i % 3], letter: LETTERS[i % 3] };
+      return {
+        delivered,
+        score,
+        pin,
+        catchment,
+        topCrops: top.map((row) => feedLabel(row.label)).join(", "),
+        id: siteId(pin),
+        color: PIN_COLORS[i % 3],
+        letter: LETTERS[i % 3],
+      };
     });
-  }, [data, pins, params, mode]);
+  }, [data, pins, params, mode, inventory]);
 
   const metrics = useMemo<Metric[]>(
     () => [
@@ -101,8 +123,8 @@ export function ComparePinsPage() {
       },
       {
         label: "Top 3 Crops",
-        value: (c) => c.topCrop?.ktpa ?? null,
-        show: (_v, c) => c.crops.filter((crop) => crop.ktpa > 0).slice(0, 3).map((crop) => feedLabel(crop.label)).join(", "),
+        value: (_c, r) => (r.topCrops ? 1 : null),
+        show: (_v, _c, r) => r.topCrops,
         better: null,
       },
       { label: "Delivered Feedstock Cost", value: (_c, r) => r.delivered || null, show: (v) => `${fmt(v, 0)} INR/ MT`, better: "low" },
@@ -262,7 +284,7 @@ export function ComparePinsPage() {
                         return (
                           <td key={r.id} className={cn("border-b border-[#e4eeeb] px-2 py-1.5 text-[#06466c]", hoverId === r.id && "bg-[#f0f6f3]")}>
                             <span className={cn("inline-block rounded-lg", lead.includes(r.id) && "-mx-1.5 bg-invest-bg px-1.5 font-bold text-invest")}>
-                              {v != null && Number.isFinite(v) && (r.catchment || m.label === "Overall Feasibility Score") ? m.show(v, r.catchment!) : "—"}
+                              {v != null && Number.isFinite(v) && (r.catchment || m.label === "Overall Feasibility Score") ? m.show(v, r.catchment!, r) : "—"}
                             </span>
                           </td>
                         );
