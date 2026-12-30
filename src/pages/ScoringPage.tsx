@@ -182,8 +182,8 @@ export function ScoringPage() {
         </div>
       ) : (
         <div className="fit-body grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)] lg:gap-10">
-          <div className="fit-col overflow-hidden rounded-b-lg border border-line bg-[#f2f2f2]">
-            <div className="deck-bar bg-[#808080]">
+          <div className="desk-panel fit-col overflow-hidden rounded-lg">
+            <div className="deck-bar bg-[#6f8480]">
               Location ranking – {view === "list" ? "list view" : state}
             </div>
             {view === "map" ? (
@@ -197,16 +197,16 @@ export function ScoringPage() {
                   <select aria-label="Sites" className="deck-chip chip-teal w-full shrink-0 font-normal" value={shownBand} onChange={(e) => { setMapBand(e.target.value as Band); setSelectedId(null); }}>
                     {bands.map(([band, label]) => <option key={band} value={band}>{label}</option>)}
                   </select>
-                  <div className="scroller min-h-0 max-h-[200px] overflow-y-auto border border-[#bfbfbf] bg-white sm:max-h-none">
+                  <div className="scroller min-h-0 max-h-[200px] overflow-y-auto rounded-md border border-[#d7e4e0] bg-white shadow-deck sm:max-h-none">
                     <table className="w-full table-fixed text-xs">
-                      <thead className="sticky top-0 bg-[#d9d9d9] text-[#404040]">
-                        <tr><th className="px-2 py-1 text-left font-bold">Sites</th><th className="w-12 border-l border-[#bfbfbf] py-1 font-bold">Score</th></tr>
+                      <thead className="sticky top-0 bg-[#eef3f1] text-[#404040]">
+                        <tr><th className="px-2 py-1 text-left font-bold">Sites</th><th className="w-12 border-l border-[#e1ebe8] py-1 font-bold">Score</th></tr>
                       </thead>
                       <tbody>
                         {bandRows.map((row) => (
-                          <tr key={row.id} onClick={() => setSelectedId(row.id)} className={cn("cursor-pointer border-t border-[#d9d9d9]", selected?.id === row.id && "bg-[#f0f6f3] font-bold")}>
+                          <tr key={row.id} onClick={() => setSelectedId(row.id)} className={cn("cursor-pointer border-t border-[#e1ebe8]", selected?.id === row.id && "bg-[#f0f6f3] font-bold")}>
                             <td className="truncate"><button type="button" className="w-full truncate px-2 py-1 text-left">{row.taluka.taluka}</button></td>
-                            <td className="border-l border-[#d9d9d9] text-center">{row.rankScore}</td>
+                            <td className="border-l border-[#e1ebe8] text-center">{row.rankScore}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -227,8 +227,8 @@ export function ScoringPage() {
                       className={cn("grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_60px] items-center gap-3 py-2 text-left text-sm sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)_64px]", on && "font-bold")}
                     >
                       <span className="truncate text-[#102b3a]">{row.taluka.taluka}, {row.district?.stateCode || row.taluka.state}</span>
-                      <span className="h-4 overflow-hidden rounded border border-[#e5eeeb] bg-[#d9d9d9]">
-                        <span className={cn("block h-full rounded", bandFromScore(row.rankScore) === "High" ? "bg-[#76c943]" : "bg-[#00a78e]")} style={{ width: `${Math.max(4, row.rankScore)}%` }} />
+                      <span className="h-3.5 overflow-hidden rounded-full border border-[#e5eeeb] bg-[#e4eeeb]">
+                        <span className={cn("block h-full rounded-full", bandFromScore(row.rankScore) === "High" ? "bg-[#76c943]" : "bg-[#00a78e]")} style={{ width: `${Math.max(4, row.rankScore)}%` }} />
                       </span>
                       <span className="text-[#06466c]">{row.rankScore}/100</span>
                     </button>
@@ -252,12 +252,12 @@ export function ScoringPage() {
                   ["Pipeline Injection Optionality", pipeBand, selected.pipelineKm == null ? "—" : `${fmt(selected.pipelineKm, 0)} Km`],
                   ["Overall Feasibility Score", overall, `${selected.rankScore}/100`],
                 ] as [string, Band, string][]).map(([label, value, detail], index) => (
-                  <div key={label} title={detail || undefined} className={cn("flex items-center justify-between gap-3 rounded border border-line px-4 py-1.5 text-[13px] text-[#102b3a]", index % 2 ? "bg-[#f0f6f3]" : "bg-white")}>
+                  <div key={label} title={detail || undefined} className={cn("flex items-center justify-between gap-3 rounded-lg border border-[#e1ebe8] px-4 py-2 text-[13px] text-[#102b3a]", index % 2 ? "bg-[#f4f7f6]" : "bg-white")}>
                     <span className="min-w-0">{label}</span>
                     <span className={cn("mr-2 w-[72px] shrink-0 rounded-lg py-1 text-center text-[11px] font-bold sm:mr-6", tone(value))}>{value}</span>
                   </div>
                 ))}
-                <button type="button" onClick={pinSelected} className="mt-2 h-9 w-full rounded-md bg-[#004870] text-[13px] font-bold text-white">
+                <button type="button" onClick={pinSelected} className="mt-2 h-9 w-full rounded-md bg-[#004870] text-[13px] font-bold text-white hover:bg-[#0b6c76]">
                   Add to compare
                 </button>
               </div>

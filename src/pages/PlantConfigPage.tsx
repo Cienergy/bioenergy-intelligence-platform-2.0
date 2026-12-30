@@ -160,10 +160,10 @@ export function PlantConfigPage() {
       </FilterBar>
 
       {!site || !catchment || !chosenDistrict ? (
-        null
+        <div className="desk-empty">Select a tehsil to configure feed, plant, and product.</div>
       ) : (
-        <div className="fit-body grid gap-1 lg:grid-cols-[minmax(300px,0.62fr)_minmax(0,1fr)]">
-          <section className="scroller bg-[#e7e6e6]">
+        <div className="fit-body grid gap-3 lg:grid-cols-[minmax(300px,0.62fr)_minmax(0,1fr)]">
+          <section className="desk-panel scroller rounded-lg">
             <div className="deck-bar">Feedstock & location intelligence</div>
             <div className="space-y-6 p-4">
               <div>
@@ -197,7 +197,7 @@ export function PlantConfigPage() {
           </section>
 
           <section className="fit-col bg-white">
-            <div className="flex shrink-0 flex-wrap bg-[#f2f2f2]">
+            <div className="flex shrink-0 flex-wrap rounded-t-lg bg-[#eef3f1]">
               {STEPS.map((item) => (
                 <button
                   key={item.id}

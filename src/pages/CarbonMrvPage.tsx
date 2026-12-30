@@ -52,7 +52,7 @@ export function CarbonMrvPage() {
       </FilterBar>
 
       {!result ? (
-        null
+        <div className="desk-empty">Calculate to see the carbon balance, credits, and credit value for the active site.</div>
       ) : (
         <div className="fit-col flex-1 gap-3">
           <div className="grid shrink-0 gap-3 md:grid-cols-4">
@@ -62,13 +62,13 @@ export function CarbonMrvPage() {
               ["Net reduction (CO2e)", result.netT],
               ["Issuable credits", result.issuable],
             ] as const).map(([label, value], index) => (
-              <div key={label} className="rounded-md px-3.5 py-2 text-white shadow-deck" style={{ background: KPI_TONES[index] }}>
+              <div key={label} className="rounded-lg px-3.5 py-2.5 text-white shadow-deck" style={{ background: KPI_TONES[index] }}>
                 <div className="text-sm font-bold">{withKtpa(value / 1000)}</div>
                 <div className="text-[11px]">{label}</div>
               </div>
             ))}
           </div>
-          <div className="shrink-0 rounded-md border border-line bg-[#f2f2f2] px-3 py-2">
+          <div className="desk-stat shrink-0 px-3 py-2.5">
             <div className="deck-label">Credit value</div>
             <p className="mt-1 text-xs text-ink">
               ₹ {fmt(result.revenueInr, 0)} at ₹ {fmt(result.priceInr, 0)} per credit, before the handling loss. After loss: ₹ {fmt(result.revenueAfterLossInr, 0)}.
@@ -80,7 +80,7 @@ export function CarbonMrvPage() {
                 <h2 className="deck-bar bg-[#00bca1] text-left normal-case tracking-normal">{title}</h2>
                 <ul className="scroller scroller-fixed text-xs">
                   {lines.map((line, index) => (
-                    <li key={line.label} className={`flex justify-between gap-3 border-b border-white px-3 py-1.5 ${index % 2 ? "bg-[#f2f2f2]" : "bg-[#d9d9d9]"}`}>
+                    <li key={line.label} className={`flex justify-between gap-3 border-b border-[#e4eeeb] px-3 py-1.5 ${index % 2 ? "bg-[#f4f7f6]" : "bg-white"}`}>
                       <span>{line.label}</span>
                       <span className="font-bold tabular-nums text-navy">{ktpa(line.tco2e / 1000)}</span>
                     </li>

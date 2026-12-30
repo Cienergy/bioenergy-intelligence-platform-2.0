@@ -13,8 +13,8 @@ export function Layout() {
   const active = moduleForPath(pathname);
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-white text-ink">
-      <header className="no-print flex h-[52px] shrink-0 items-center justify-between bg-white px-4">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#f6f8f7] text-ink">
+      <header className="no-print flex h-[52px] shrink-0 items-center justify-between border-b border-[#e1ebe8] bg-white px-4">
         <Link to="/" className="flex items-center gap-3">
           <span className="h-7 w-2.5 border border-[#76c943] bg-[#8dd255]" aria-hidden />
           <span aria-label="Cienergy" className="text-[26px] font-bold leading-none text-[#004870]">C<span className="text-[#8dd255]">i</span>energy</span>
@@ -23,28 +23,27 @@ export function Layout() {
           </span>
         </Link>
         <div className="flex items-center gap-3">
-          <div className="flex items-center rounded-md border border-line bg-[#f2f2f2] p-0.5">
+          <div className="flex items-center rounded-lg border border-[#e1ebe8] bg-[#f4f7f6] p-0.5">
             <button
               type="button"
-              className={cn("rounded px-3 py-0.5 text-xs font-bold", mode === "cbg" ? "bg-leaf text-white" : "text-muted")}
+              className={cn("rounded-md px-3 py-1 text-xs font-bold", mode === "cbg" ? "bg-leaf text-white shadow-sm" : "text-muted hover:text-navy")}
               onClick={() => setMode("cbg")}
             >
               CBG
             </button>
             <button
               type="button"
-              className={cn("rounded px-3 py-0.5 text-xs font-bold", mode === "pellet" ? "bg-leaf text-white" : "text-muted")}
+              className={cn("rounded-md px-3 py-1 text-xs font-bold", mode === "pellet" ? "bg-leaf text-white shadow-sm" : "text-muted hover:text-navy")}
               onClick={() => setMode("pellet")}
             >
               Pellets
             </button>
           </div>
-          {active?.id === "feedstock" ? <span className="hidden text-xs text-muted md:inline">Platform concept | MVP shell</span> : null}
         </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="no-print mb-3 ml-4 hidden w-[200px] shrink-0 flex-col rounded-[10px] border border-[#06466c] bg-[#004870] px-2.5 py-4 text-white shadow-deck md:flex">
+        <aside className="no-print mb-3 ml-4 hidden w-[200px] shrink-0 flex-col rounded-[12px] border border-[#06466c] bg-[#004870] px-2.5 py-4 text-white shadow-deck md:flex">
           <nav className="flex flex-1 flex-col gap-2">
             {PLATFORM_MODULES.map((mod) => {
               const selected = active?.id === mod.id;
@@ -55,7 +54,7 @@ export function Layout() {
                   end={mod.to === "/"}
                   onMouseEnter={() => mod.to !== "/" && ensureDataset()}
                   className={cn(
-                    "relative flex items-center gap-2 rounded-lg border border-transparent px-3 py-2.5 text-[13px] leading-tight text-white transition hover:bg-white/10",
+                    "relative flex items-center gap-2 overflow-hidden rounded-lg border border-transparent px-3 py-2.5 text-[13px] leading-tight text-white transition hover:bg-white/10",
                     selected && "border-[#17668a] bg-[#0b6c76] font-bold hover:bg-[#0b6c76]"
                   )}
                 >

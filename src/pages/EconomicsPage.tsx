@@ -287,9 +287,11 @@ function Economics({ product }: { product: EconProduct }) {
         <button type="button" className={cn(actionClass, "lg:min-w-[210px]")} onClick={() => setPanel("returns")} disabled={!base}>Calculate</button>
       </FilterBar>
 
-      {!base || !district ? null : panel === "assumptions" ? (
+      {!base || !district ? (
+        <div className="desk-empty">Pin a site on Feedstock or Location Scoring, then set the economics assumptions.</div>
+      ) : panel === "assumptions" ? (
         <div className="fit-body -mt-3 grid gap-1 lg:grid-cols-[minmax(380px,37fr)_minmax(0,58fr)]">
-          <section className="fit-col bg-[#e7e6e6]">
+          <section className="desk-panel fit-col rounded-lg">
             <div className="deck-bar">Feedstock & plant design</div>
             <div className="scroller flex-1 space-y-[clamp(20px,5vh,44px)] px-4 py-[clamp(14px,3.5vh,30px)]">
               <div>
@@ -337,7 +339,7 @@ function Economics({ product }: { product: EconProduct }) {
 
           <section className="scroller scroller-fixed bg-white">
             <div className="econ-page">
-              <div className="deck-bar sticky top-0 z-10 bg-[#f2f2f2] text-[#808080]">Operating and revenue assumptions</div>
+              <div className="deck-bar sticky top-0 z-10 bg-[#eef3f1] text-[#5f7278]">Operating and revenue assumptions</div>
               <div className="space-y-[clamp(20px,5vh,44px)] px-4 py-[clamp(14px,3.5vh,30px)] md:px-5">
                 <Group
                   title="Operating details"
@@ -364,7 +366,7 @@ function Economics({ product }: { product: EconProduct }) {
               </div>
             </div>
             <div className="econ-page">
-              <div className="deck-bar sticky top-0 z-10 bg-[#f2f2f2] text-[#808080]">Financial assumptions</div>
+              <div className="deck-bar sticky top-0 z-10 bg-[#eef3f1] text-[#5f7278]">Financial assumptions</div>
               <div className="space-y-[clamp(24px,7vh,60px)] px-4 py-[clamp(14px,3.5vh,30px)] md:px-5">
                 <Group title="Financial details">
                   {pctField("Debt: Equity Ratio", "debtShare")}
@@ -433,7 +435,7 @@ function Economics({ product }: { product: EconProduct }) {
               ) : null}
             </div>
             <div className="scroller scroller-fixed">
-              <table className="w-full border-separate border-spacing-0 text-xs [&_td]:border-b [&_td]:border-r [&_td]:border-white [&_td]:px-2 [&_td]:py-0.5 [&_th]:border-b [&_th]:border-r [&_th]:border-white [&_th]:px-2 [&_th]:py-1.5">
+              <table className="w-full border-separate border-spacing-0 text-xs [&_td]:border-b [&_td]:border-[#e4eeeb] [&_td]:px-2 [&_td]:py-1 [&_th]:border-b [&_th]:border-[#e4eeeb] [&_th]:px-2 [&_th]:py-1.5">
                 <thead className="sticky top-0 bg-[#00bca1] text-white">
                   <tr><th className="text-left">Item</th><th>KTPA</th><th>Cost / Price</th><th>₹ Cr</th></tr>
                 </thead>
@@ -500,7 +502,7 @@ function Economics({ product }: { product: EconProduct }) {
               </div>
             ) : null}
           </aside>
-          <section ref={chart} className="scroller h-[340px] snap-y snap-mandatory self-start overflow-y-scroll rounded-lg border border-line bg-[#f2f2f2]">
+          <section ref={chart} className="scroller h-[340px] snap-y snap-mandatory self-start overflow-y-scroll rounded-lg border border-[#e1ebe8] bg-white">
             {levels.map(({ shift, grid }, n) => {
               const tag = n ? ` at CAPEX ${shift}%` : "";
               return (
@@ -659,7 +661,7 @@ const Dash = () => <span className="text-[10px] text-muted">—</span>;
 
 function Line({ line, i }: { line: SheetLine; i: number }) {
   return (
-    <tr className={i % 2 ? "bg-[#f2f2f2]" : "bg-[#d9d9d9]"}>
+    <tr className={i % 2 ? "bg-[#f4f7f6]" : "bg-white"}>
       <td>{line.label}</td>
       <td className="text-center tabular-nums">{line.ktpa == null ? <Dash /> : ktpa(line.ktpa)}</td>
       <td className="whitespace-nowrap text-center">{line.rate ?? <Dash />}</td>

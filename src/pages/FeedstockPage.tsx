@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import {
   ActionButton,
   DataTable,
+  EmptyState,
   FilterBar,
   FilterField,
   KpiCard,
@@ -251,7 +252,7 @@ export function FeedstockPage() {
       </FilterBar>
 
       {!catchment ? (
-        null
+        <EmptyState>Select a district and run the assessment to see catchment supply, plants, and demand.</EmptyState>
       ) : (
         <div className="fit-body grid gap-3 lg:grid-cols-[232px_minmax(0,1fr)]">
           <div className="scroller flex min-h-0 flex-col gap-3 p-1 pr-1.5">
@@ -284,7 +285,7 @@ export function FeedstockPage() {
             {view === "map" ? (
               <div className="fit-col flex-1">
                 <div className="mb-1 shrink-0 text-xs font-bold uppercase text-[#595959]">Geospatial catchment view</div>
-                <div className="fit-map h-[360px] overflow-hidden md:h-[480px]">
+                <div className="map-frame fit-map h-[360px] md:h-[480px]">
                   <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">Loading map…</div>}>
                     <LocationMap
                       center={{ lat, lon, label: tehsil || district }}
@@ -382,27 +383,27 @@ export function FeedstockPage() {
               <div className="scroller">
                 <div className="text-xs font-bold uppercase text-[#595959]">Natural gas demand in the region</div>
                 <dl className="mt-2 grid gap-2 sm:grid-cols-2">
-                  <div className="rounded-md border border-line bg-[#f2f2f2] px-3 py-2">
+                  <div className="desk-stat px-3 py-2.5">
                     <dt className="text-xs text-muted">District CBG Demand</dt>
                     <dd className="text-base font-bold text-navy">{withKtpa(tpdToKtpa(catchment.demandTpd))}</dd>
                   </div>
-                  <div className="rounded-md border border-line bg-[#f2f2f2] px-3 py-2">
+                  <div className="desk-stat px-3 py-2.5">
                     <dt className="text-xs text-muted">Catchment CBG Demand</dt>
                     <dd className="text-base font-bold text-navy">{withKtpa(tpdToKtpa(catchment.regionDemandTpd))}</dd>
                   </div>
-                  <div className="rounded-md border border-line bg-[#f2f2f2] px-3 py-2">
+                  <div className="desk-stat px-3 py-2.5">
                     <dt className="text-xs text-muted">CNG (3%)</dt>
                     <dd className="text-base font-bold text-navy">{withKtpa(tpdToKtpa(cngDemand))}</dd>
                   </div>
-                  <div className="rounded-md border border-line bg-[#f2f2f2] px-3 py-2">
+                  <div className="desk-stat px-3 py-2.5">
                     <dt className="text-xs text-muted">PNG (3%)</dt>
                     <dd className="text-base font-bold text-navy">{withKtpa(tpdToKtpa(pngDemand))}</dd>
                   </div>
-                  <div className="rounded-md border border-line bg-[#f2f2f2] px-3 py-2">
+                  <div className="desk-stat px-3 py-2.5">
                     <dt className="text-xs text-muted">CNG ROs</dt>
                     <dd className="text-base font-bold text-navy">{fmt(host?.cngStations ?? 0, 0)}</dd>
                   </div>
-                  <div className="rounded-md border border-line bg-[#f2f2f2] px-3 py-2">
+                  <div className="desk-stat px-3 py-2.5">
                     <dt className="text-xs text-muted">Pipeline Distance</dt>
                     <dd className="text-base font-bold text-navy">{pipelineKm == null ? "—" : `${fmt(pipelineKm, 0)} Km`}</dd>
                   </div>
@@ -419,7 +420,7 @@ export function FeedstockPage() {
                   </select>
                 </label>
                 {selectedPipeline && pipelinePin ? (
-                  <div className="mt-3 h-[360px] overflow-hidden rounded-md border border-line">
+                  <div className="map-frame mt-3 h-[360px]">
                     <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">Loading map…</div>}>
                       <PointsMap
                         points={[]}

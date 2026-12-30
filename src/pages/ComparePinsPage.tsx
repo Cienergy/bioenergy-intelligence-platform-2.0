@@ -209,8 +209,8 @@ export function ComparePinsPage() {
         </div>
       ) : (
         <div className="fit-body grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-          <div className="fit-col overflow-hidden rounded-b-lg border border-line bg-[#f2f2f2]">
-            <div className="deck-bar bg-[#808080]">Map View</div>
+          <div className="desk-panel fit-col overflow-hidden rounded-lg">
+            <div className="deck-bar bg-[#6f8480]">Map View</div>
             <div className="fit-map relative h-[320px]">
               <div className="absolute inset-0">
                 <PointsMap
@@ -255,12 +255,12 @@ export function ComparePinsPage() {
                 {metrics.map((m, index) => {
                   const lead = leaders.get(m.label) || [];
                   return (
-                    <tr key={m.label} className={index % 2 ? "bg-[#f2f2f2]" : "bg-[#d9d9d9]"}>
-                      <th scope="row" className="border-b border-r border-white px-2 py-1.5 text-left font-normal">{m.label}</th>
+                    <tr key={m.label} className={index % 2 ? "bg-[#f4f7f6]" : "bg-white"}>
+                      <th scope="row" className="border-b border-[#e4eeeb] px-2 py-1.5 text-left font-normal">{m.label}</th>
                       {rows.map((r) => {
                         const v = r.catchment ? m.value(r.catchment, r) : m.label === "Overall Feasibility Score" ? r.score : null;
                         return (
-                          <td key={r.id} className={cn("border-b border-r border-white px-2 py-1.5 text-[#06466c]", hoverId === r.id && "bg-[#f0f6f3]")}>
+                          <td key={r.id} className={cn("border-b border-[#e4eeeb] px-2 py-1.5 text-[#06466c]", hoverId === r.id && "bg-[#f0f6f3]")}>
                             <span className={cn("inline-block rounded-lg", lead.includes(r.id) && "-mx-1.5 bg-invest-bg px-1.5 font-bold text-invest")}>
                               {v != null && Number.isFinite(v) && (r.catchment || m.label === "Overall Feasibility Score") ? m.show(v, r.catchment!) : "—"}
                             </span>

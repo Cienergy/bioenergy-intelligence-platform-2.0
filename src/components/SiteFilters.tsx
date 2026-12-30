@@ -11,7 +11,11 @@ export function PageHeading({ title, subtitle, navy = false }: { title: string; 
 }
 
 export function FilterBar({ children }: { children: ReactNode }) {
-  return <div className="-mx-4 mb-3 flex shrink-0 flex-wrap items-end gap-2.5 border-b border-[#d9d9d9] px-4 pb-2.5 md:-mx-6 md:px-6">{children}</div>;
+  return <div className="-mx-4 mb-3 flex shrink-0 flex-wrap items-end gap-2.5 border-b border-[#e1ebe8] bg-white/70 px-4 pb-2.5 md:-mx-6 md:px-6">{children}</div>;
+}
+
+export function EmptyState({ children }: { children: ReactNode }) {
+  return <div className="desk-empty">{children}</div>;
 }
 
 export function FilterField({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
@@ -24,10 +28,10 @@ export function FilterField({ label, children, className }: { label: string; chi
 }
 
 export const selectClass =
-  "deck-select h-9 w-full min-w-0 rounded-md border border-[#dce8e5] bg-[#f2f2f2] px-2.5 text-[13px] text-[#102b3a] outline-none focus:border-[#00a78e]";
+  "deck-select h-9 w-full min-w-0 rounded-md border border-[#d5e3df] bg-white px-2.5 text-[13px] text-[#102b3a] shadow-[0_1px_0_rgb(16_43_58/0.03)] outline-none focus:border-[#00a78e] focus:ring-2 focus:ring-[#00a78e]/15";
 
 export const actionClass =
-  "inline-flex h-9 min-w-[150px] shrink-0 items-center justify-center rounded-md bg-[#00a78e] px-5 text-[13px] font-bold text-white transition hover:bg-[#008673] disabled:cursor-not-allowed disabled:opacity-50 lg:ml-auto";
+  "inline-flex h-9 min-w-[150px] shrink-0 items-center justify-center rounded-md bg-[#00a78e] px-5 text-[13px] font-bold text-white shadow-[0_1px_2px_rgb(0_72_112/0.12)] transition hover:bg-[#008673] disabled:cursor-not-allowed disabled:opacity-50 lg:ml-auto";
 
 export function ActionButton({
   children,
@@ -67,8 +71,8 @@ export function KpiCard({
       aria-pressed={active}
       style={{ background: KPI_TONES[Math.min(tone, KPI_TONES.length - 1)] }}
       className={cn(
-        "flex w-full flex-col justify-center rounded-md px-3 py-2 text-left text-white shadow-deck",
-        active && "outline-2 outline-offset-1 outline-[#004870]"
+        "flex w-full flex-col justify-center rounded-lg px-3 py-2 text-left text-white shadow-deck transition hover:brightness-105",
+        active && "ring-2 ring-[#8dd255] ring-offset-1 ring-offset-[#f6f8f7]"
       )}
     >
       <div className="text-[13px] font-bold leading-snug">{value}</div>
@@ -115,7 +119,7 @@ export function DataTable({
               {headers.map((header, index) => (
                 <th
                   key={header}
-                  className={cn("border-b border-r border-white px-1 py-1.5 align-middle font-bold leading-tight", numericSet.has(index) ? "text-center" : "text-left")}
+                  className={cn("border-b border-[#009985] px-2 py-1.5 align-middle font-bold leading-tight", numericSet.has(index) ? "text-center" : "text-left")}
                 >
                   <span className="inline-flex items-center gap-0.5">
                     {header}
@@ -151,12 +155,12 @@ export function DataTable({
           </thead>
           <tbody>
             {visible.map((row, index) => (
-                <tr key={index} className={index % 2 ? "bg-[#f2f2f2]" : "bg-[#d9d9d9]"}>
+                <tr key={index} className={cn(index % 2 ? "bg-[#f4f7f6]" : "bg-white", "hover:bg-[#eaf3f0]")}>
                   {row.map((cell, cellIndex) => (
                     <td
                       key={cellIndex}
                       className={cn(
-                        "border-b border-r border-white px-1 py-1 text-[#102b3a]",
+                        "border-b border-[#e4eeeb] px-2 py-1.5 text-[#102b3a]",
                         numericSet.has(cellIndex) && "whitespace-nowrap text-center tabular-nums",
                         cell === "—" && "text-center text-[10px] text-[#647780]"
                       )}
@@ -168,12 +172,12 @@ export function DataTable({
               ))}
           </tbody>
             {total ? (
-              <tfoot className="sticky bottom-0 z-10 bg-[#a6a6a6] text-white">
+              <tfoot className="sticky bottom-0 z-10 bg-[#5f7278] text-white">
               <tr>
                 {total.map((cell, index) => (
                   <td
                     key={index}
-                    className={cn("border-r border-white px-1 py-1.5 align-middle font-bold leading-tight", numericSet.has(index) && "text-center tabular-nums")}
+                    className={cn("px-2 py-1.5 align-middle font-bold leading-tight", numericSet.has(index) && "text-center tabular-nums")}
                   >
                     {cell}
                   </td>
