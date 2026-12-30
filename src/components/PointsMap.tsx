@@ -33,6 +33,10 @@ export type MapPoint = {
 
 export type MapRing = { id: string; lat: number; lon: number; radiusKm: number; color: string };
 
+export type MapLine = { id: string; coordinates: [number, number][][]; color?: string; width?: number };
+
+export type MapPin = { lat: number; lon: number; label: string };
+
 export type StateShading = {
   metricByState: Record<string, number>;
   selectedState?: string | null;
@@ -42,6 +46,8 @@ export type StateShading = {
 type Props = {
   points: MapPoint[];
   rings?: MapRing[];
+  lines?: MapLine[];
+  pin?: MapPin | null;
   marks?: { lat: number; lon: number }[];
   states?: StateShading;
   selectedId?: string | null;
@@ -118,6 +124,8 @@ function emptyFc(): FeatureCollection {
 export function PointsMap({
   points,
   rings = [],
+  lines = [],
+  pin = null,
   marks = [],
   states,
   selectedId = null,
@@ -135,6 +143,7 @@ export function PointsMap({
   const [geo, setGeo] = useState<FeatureCollection | null>(null);
   const [unsupported, setUnsupported] = useState(() => !canUseWebGL());
   const labelRef = useRef<Marker | null>(null);
+  const pinRef = useRef<Marker | null>(null);
   const badgeRefs = useRef<Marker[]>([]);
   const hoverId = useRef<string | null>(null);
   const userMoved = useRef(false);
@@ -214,6 +223,17 @@ export function PointsMap({
         },
         BELOW_LABELS
       );
+      map.addSource("routes", { type: "geojson", data: emptyFc() });
+      map.addLayer({
+        id: "routes-line",
+        type: "line",
+        source: "routes",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": ["coalesce", ["get", "color"], "#0b6b4f"],
+          "line-width": ["coalesce", ["get", "width"], 3.5],
+        },
+      });
       map.addSource("rings", { type: "geojson", data: emptyFc() });
       map.addLayer({
         id: "rings-fill",
@@ -295,6 +315,8 @@ export function PointsMap({
     return () => {
       ro?.disconnect();
       labelRef.current?.remove();
+      pinRef.current?.remove();
+      pinRef.current = null;
       badgeRefs.current.forEach((m) => m.remove());
       badgeRefs.current = [];
       map.remove();
@@ -371,7 +393,29 @@ export function PointsMap({
         geometry: { type: "Point", coordinates: [m.lon, m.lat] },
       })),
     });
-  }, [ready, points, rings, marks]);
+    (map.getSource("routes") as GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: lines
+        .filter((line) => line.coordinates.some((part) => part.length > 1))
+        .map((line) => ({
+          type: "Feature",
+          properties: { id: line.id, color: line.color || "#0b6b4f", width: line.width ?? 3.5 },
+          geometry: { type: "MultiLineString", coordinates: line.coordinates },
+        })),
+    });
+    pinRef.current?.remove();
+    pinRef.current = null;
+    if (pin) {
+      const el = document.createElement("div");
+      el.className = "relative";
+      el.innerHTML = `<svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="true"><path d="M14 0C6.3 0 0 6.1 0 13.6 0 23.8 14 40 14 40s14-16.2 14-26.4C28 6.1 21.7 0 14 0z" fill="#e11d2e"/><circle cx="14" cy="13.5" r="5" fill="#fff"/></svg>`;
+      const caption = document.createElement("div");
+      caption.className = "absolute left-7 top-1 whitespace-nowrap rounded bg-white/95 px-1.5 py-0.5 text-[11px] font-bold text-navy shadow";
+      caption.textContent = pin.label;
+      el.appendChild(caption);
+      pinRef.current = new Marker({ element: el, anchor: "bottom" }).setLngLat([pin.lon, pin.lat]).addTo(map);
+    }
+  }, [ready, points, rings, marks, lines, pin]);
 
   useEffect(() => {
     const map = mapRef.current;

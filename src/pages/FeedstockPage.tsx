@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   ActionButton,
@@ -30,6 +30,11 @@ import { useSite } from "../lib/SiteContext";
 import { fmt } from "../lib/utils";
 
 const LocationMap = lazy(() => import("../components/LocationMap").then((m) => ({ default: m.LocationMap })));
+const PointsMap = lazy(() => import("../components/PointsMap").then((m) => ({ default: m.PointsMap })));
+
+type PipelineRouteFile = {
+  features: { properties: { name?: string }; geometry: { coordinates: [number, number][][] } }[];
+};
 
 const RADII = [25, 40, 50, 60, 75, 100];
 
@@ -50,6 +55,25 @@ export function FeedstockPage() {
   const [constructionChoice, setIncludeConstruction] = useState(false);
   const includeConstruction = mode === "cbg" && constructionChoice;
   const [pipelineName, setPipelineName] = useState("");
+  const [pipelineRoutes, setPipelineRoutes] = useState<Record<string, [number, number][][]>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${import.meta.env.BASE_URL}data/pipeline-routes.json`)
+      .then((res) => res.json())
+      .then((json: PipelineRouteFile) => {
+        if (cancelled) return;
+        const next: Record<string, [number, number][][]> = {};
+        for (const feature of json.features || []) {
+          if (feature.properties?.name) next[feature.properties.name] = feature.geometry.coordinates;
+        }
+        setPipelineRoutes(next);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const states = useMemo(() => {
     const names = new Set((data?.districts || []).map((d) => d.state).filter(Boolean) as string[]);
@@ -149,6 +173,23 @@ export function FeedstockPage() {
     setView("map");
   };
 
+  const selectedPipeline = pipelines.find((pipe) => pipe.name === (pipelineName || host?.pipelineName)) || null;
+  const pipelineLine = selectedPipeline?.name ? pipelineRoutes[selectedPipeline.name] : undefined;
+  const pipelineLines = useMemo(
+    () => (pipelineLine && selectedPipeline?.name ? [{ id: selectedPipeline.name, coordinates: pipelineLine, color: "#0b6b4f", width: 3.5 }] : []),
+    [pipelineLine, selectedPipeline]
+  );
+  const pipelinePin = useMemo(
+    () => (Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, label: tehsil || district } : null),
+    [lat, lon, tehsil, district]
+  );
+  const pipelineFocus = useMemo(() => {
+    const coords: [number, number][] = [];
+    for (const part of pipelineLine || []) coords.push(...part);
+    if (pipelinePin) coords.push([pipelinePin.lon, pipelinePin.lat]);
+    return coords;
+  }, [pipelineLine, pipelinePin]);
+
   if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
 
@@ -164,7 +205,6 @@ export function FeedstockPage() {
   const biomassKtpa = catchment?.totalSurplusKtpa ?? 0;
   const demandKtpa =
     tpdToKtpa(cbgShown.reduce((sum, plant) => sum + plantFeedTpd(plant), 0), CBG_DAYS) + tpdToKtpa(pelletOps.reduce((sum, plant) => sum + (plant.capacityTpd || 0), 0), PELLET_DAYS);
-  const selectedPipeline = pipelines.find((pipe) => pipe.name === (pipelineName || host?.pipelineName)) || null;
   const cngDemand = host ? (host.grossTpdCng || 0) * 0.03 : 0;
   const pngDemand = host ? (host.pngHh || 0) * 0.000335 * 0.03 : 0;
 
@@ -401,6 +441,21 @@ export function FeedstockPage() {
                     <div className="text-xs text-muted">
                       {selectedPipeline.entity || "—"} · {selectedPipeline.status || "—"} · {selectedPipeline.operatingKm == null ? "—" : `${fmt(selectedPipeline.operatingKm, 0)} km operating`}
                     </div>
+                  </div>
+                ) : null}
+                {selectedPipeline && pipelinePin ? (
+                  <div className="mt-3 h-[360px] overflow-hidden rounded-md border border-line">
+                    <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">Loading map…</div>}>
+                      <PointsMap
+                        points={[]}
+                        lines={pipelineLines}
+                        pin={pipelinePin}
+                        focus={pipelineFocus}
+                        focusKey={`${selectedPipeline.name}:${pipelinePin.lat}:${pipelinePin.lon}`}
+                        maxZoom={7}
+                        inset={{ top: 48, right: 72, bottom: 24, left: 24 }}
+                      />
+                    </Suspense>
                   </div>
                 ) : null}
               </div>
