@@ -13,7 +13,7 @@ import type {
 } from "./types";
 import { matchesState, normalizeStateName } from "./types";
 import { isOperational } from "./deskFormat";
-import { distanceToPipelineKm } from "./pipelineDistance";
+import { nearestPipelineKm } from "./pipelineDistance";
 import { haversineKm } from "./utils";
 import { fmt } from "./utils";
 
@@ -335,7 +335,7 @@ export function suggestTalukaLocations(
     const district = resolved.get(districtKey) || null;
     const pipelineKm =
       t.lat != null && t.lon != null
-        ? distanceToPipelineKm({ lat: t.lat, lon: t.lon }, district?.pipelineName, district?.pipelineDistanceKm)
+        ? nearestPipelineKm({ lat: t.lat, lon: t.lon }, district?.pipelineDistanceKm)
         : (district?.pipelineDistanceKm ?? null);
     const pipelineOk =
       !!district?.flagNearestPipeline ||

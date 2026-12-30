@@ -279,7 +279,7 @@ export function buildCbgDpr(opts: {
     });
     blocks.push({
       kind: "p",
-      text: `Host-district gas demand is ${demandTpd(district.currentDemandTpd)} at present. Five-year demand is ${district.futureDemandTpd > 0 ? demandTpd(district.futureDemandTpd) : homeGa && homeGa.futureDemandTpd > 0 ? `${demandTpd(homeGa.futureDemandTpd)} on the home GA` : "not listed"}. The nearest pipeline is ${catchment.pipelineKm != null ? `${fmt(catchment.pipelineKm, 0)} km` : "not listed"}${district.pipelineName ? ` (${district.pipelineName})` : ""}. ${catchment.plants.length} CBG plants are recorded in the districts touched by the catchment.`,
+      text: `Host-district gas demand is ${demandTpd(district.currentDemandTpd)} at present. Five-year demand is ${district.futureDemandTpd > 0 ? demandTpd(district.futureDemandTpd) : homeGa && homeGa.futureDemandTpd > 0 ? `${demandTpd(homeGa.futureDemandTpd)} on the home GA` : "not listed"}. The nearest pipeline is ${catchment.pipelineKm != null ? `${fmt(catchment.pipelineKm, 0)} km` : "not listed"}${catchment.pipelineName ? ` (${catchment.pipelineName})` : ""}. ${catchment.plants.length} CBG plants are recorded in the districts touched by the catchment.`,
     });
     blocks.push({
       kind: "p",

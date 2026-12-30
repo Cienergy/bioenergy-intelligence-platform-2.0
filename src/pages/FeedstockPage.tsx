@@ -25,7 +25,7 @@ import {
 } from "../lib/deskFormat";
 import { buildLocationCatchment } from "../lib/locationCatchment";
 import { defaultTaluka, findTaluka, talukasForDistrict } from "../lib/talukaSelect";
-import { distanceToPipelineKm, pipelineRoute } from "../lib/pipelineDistance";
+import { distanceToPipelineKm, nearestPipeline, pipelineRoute } from "../lib/pipelineDistance";
 import { findDistrictInState, matchesState } from "../lib/types";
 import { useSite } from "../lib/SiteContext";
 import { fmt } from "../lib/utils";
@@ -98,14 +98,24 @@ export function FeedstockPage() {
     });
   }, [data, host, assessed, lat, lon, radiusKm, params, mode]);
 
+  const pipelinePin = useMemo(
+    () => (Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, label: tehsil || district } : null),
+    [lat, lon, tehsil, district]
+  );
+  const nearest = useMemo(
+    () => (pipelinePin ? nearestPipeline(pipelinePin.lat, pipelinePin.lon) : null),
+    [pipelinePin]
+  );
+
   const pipelines = useMemo(() => {
     if (!data || !host) return [];
     const stateCode = (host.stateCode || "").toUpperCase();
-    return (data.pipelines || []).filter((pipe) => {
+    const listed = (data.pipelines || []).filter((pipe) => {
       const statesText = `${pipe.states || ""} ${pipe.districts || ""}`.toUpperCase();
-      return !stateCode || statesText.includes(stateCode) || (pipe.name || "") === host.pipelineName;
+      return !stateCode || statesText.includes(stateCode) || (pipe.name || "") === host.pipelineName || (pipe.name || "") === nearest?.name;
     });
-  }, [data, host]);
+    return listed;
+  }, [data, host, nearest]);
 
   const setParam = (patch: Record<string, string>) => {
     const next = new URLSearchParams(searchParams);
@@ -147,19 +157,15 @@ export function FeedstockPage() {
       lat: String(pinLat),
       lon: String(pinLon),
     });
-    setPipelineName(hostDistrict.pipelineName || "");
+    setPipelineName(nearestPipeline(pinLat, pinLon)?.name || hostDistrict.pipelineName || "");
     setView("map");
   };
 
-  const selectedPipeline = pipelines.find((pipe) => pipe.name === (pipelineName || host?.pipelineName)) || null;
+  const selectedPipeline = pipelines.find((pipe) => pipe.name === (pipelineName || nearest?.name || host?.pipelineName)) || null;
   const pipelineLine = pipelineRoute(selectedPipeline?.name);
   const pipelineLines = useMemo(
     () => (pipelineLine && selectedPipeline?.name ? [{ id: selectedPipeline.name, coordinates: pipelineLine, color: "#0b6b4f", width: 3.5 }] : []),
     [pipelineLine, selectedPipeline]
-  );
-  const pipelinePin = useMemo(
-    () => (Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, label: tehsil || district } : null),
-    [lat, lon, tehsil, district]
   );
   const pipelineFocus = useMemo(() => {
     const coords: [number, number][] = [];
@@ -169,9 +175,9 @@ export function FeedstockPage() {
   }, [pipelineLine, pipelinePin]);
   const pipelineKm = useMemo(() => {
     if (!pipelinePin || !selectedPipeline?.name) return null;
-    const fallback = selectedPipeline.name === host?.pipelineName ? host?.pipelineDistanceKm : null;
+    const fallback = selectedPipeline.name === nearest?.name ? nearest.km : host?.pipelineDistanceKm;
     return distanceToPipelineKm(pipelinePin, selectedPipeline.name, fallback);
-  }, [pipelinePin, selectedPipeline, host]);
+  }, [pipelinePin, selectedPipeline, nearest, host]);
 
   if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
@@ -409,7 +415,7 @@ export function FeedstockPage() {
                 </dl>
                 <label className="mt-3 block deck-label">
                   Pipeline
-                  <select className={`${selectClass} mt-1 font-normal normal-case tracking-normal`} value={pipelineName || host?.pipelineName || ""} onChange={(e) => setPipelineName(e.target.value)}>
+                  <select className={`${selectClass} mt-1 font-normal normal-case tracking-normal`} value={pipelineName || nearest?.name || host?.pipelineName || ""} onChange={(e) => setPipelineName(e.target.value)}>
                     <option value="">Select Pipeline</option>
                     {pipelines.map((pipe) => (
                       <option key={`${pipe.entity}-${pipe.name}`} value={pipe.name || ""}>
