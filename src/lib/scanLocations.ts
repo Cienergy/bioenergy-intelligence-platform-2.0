@@ -190,6 +190,53 @@ function bandOf(score: number): "high" | "med" | "low" {
   return "low";
 }
 
+export type ScoreInputs = {
+  biomassKtpa: number;
+  minBiomassKtpa: number;
+  pipelineKm: number | null;
+  pipelineOk: boolean;
+  maxPipelineKm: number;
+  demandTpd: number;
+  industrialKtpa: number;
+  competitors: number;
+  passCount: number;
+  closedIn: number;
+  pellet: boolean;
+};
+
+/** Overall feasibility score out of 100, shared by the ranking and Compare Sites. */
+export function feasibilityScore(s: ScoreInputs) {
+  let score = 0;
+  const target = Math.max(s.minBiomassKtpa, 50);
+  if (s.biomassKtpa >= target * 3) score += 40;
+  else if (s.biomassKtpa >= target * 2) score += 32;
+  else if (s.biomassKtpa >= target) score += 22;
+  else score += 10;
+
+  if (s.pipelineKm != null) {
+    if (s.pipelineKm <= 25) score += 20;
+    else if (s.pipelineKm <= 75) score += 15;
+    else if (s.pipelineKm <= s.maxPipelineKm) score += 8;
+  } else if (s.pipelineOk) score += 12;
+
+  if (!s.pellet) {
+    if (s.demandTpd >= 50) score += 15;
+    else if (s.demandTpd >= 10) score += 10;
+    else if (s.demandTpd >= 3) score += 6;
+  } else if (s.industrialKtpa >= 50) score += 15;
+  else if (s.industrialKtpa >= 10) score += 10;
+  else score += 4;
+
+  if (s.competitors === 0) score += 15;
+  else if (s.competitors <= 3) score += 12;
+  else if (s.competitors <= 8) score += 7;
+  else score += 2;
+
+  score += Math.min(10, s.passCount);
+  if (s.pellet && s.closedIn >= 1) score += 3;
+  return Math.min(100, Math.round(score));
+}
+
 export function suggestTalukaLocations(
   talukas: Taluka[],
   districts: District[],
@@ -364,38 +411,19 @@ export function suggestTalukaLocations(
 
     const passCount = checks.filter((c) => c.pass).length;
 
-    let score = 0;
-    const target = Math.max(filters.minBiomassKtpa, 50);
-    if (biomassKtpa >= target * 3) score += 40;
-    else if (biomassKtpa >= target * 2) score += 32;
-    else if (biomassKtpa >= target) score += 22;
-    else score += 10;
-
-    if (pipelineKm != null) {
-      if (pipelineKm <= 25) score += 20;
-      else if (pipelineKm <= 75) score += 15;
-      else if (pipelineKm <= filters.maxPipelineKm) score += 8;
-    } else if (pipelineOk) score += 12;
-
-    if (!isPellet) {
-      if (demandTpd >= 50) score += 15;
-      else if (demandTpd >= 10) score += 10;
-      else if (demandTpd >= 3) score += 6;
-    } else {
-      // Pellets: industrial offtake proxies (mills / sawdust)
-      if (industrialKtpa >= 50) score += 15;
-      else if (industrialKtpa >= 10) score += 10;
-      else score += 4;
-    }
-
-    if (competitors === 0) score += 15;
-    else if (competitors <= 3) score += 12;
-    else if (competitors <= 8) score += 7;
-    else score += 2;
-
-    score += Math.min(10, passCount);
-    if (isPellet && closedIn >= 1) score += 3;
-    score = Math.min(100, Math.round(score));
+    const score = feasibilityScore({
+      biomassKtpa,
+      minBiomassKtpa: filters.minBiomassKtpa,
+      pipelineKm,
+      pipelineOk,
+      maxPipelineKm: filters.maxPipelineKm,
+      demandTpd,
+      industrialKtpa,
+      competitors,
+      passCount,
+      closedIn,
+      pellet: isPellet,
+    });
 
     if (score < filters.minScore) continue;
 

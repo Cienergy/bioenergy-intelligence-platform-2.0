@@ -5,9 +5,10 @@ import { PointsMap, type MapPoint, type MapRing } from "../components/PointsMap"
 import { actionClass, PageHeading } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
 import { buildLocationCatchment, type LocationCatchment } from "../lib/locationCatchment";
+import { DEFAULT_SCAN_FILTERS, suggestTalukaLocations } from "../lib/scanLocations";
 import { catchmentBounds } from "../lib/mapCamera";
 import { locationHref, siteId, useSite, type SelectedSite } from "../lib/SiteContext";
-import { findDistrictInState } from "../lib/types";
+import { findDistrictInState, matchesState, type Dataset } from "../lib/types";
 import { priceFor, stateCodeOf } from "../lib/feedCatalog";
 import { feedLabel, tpdToKtpa, withKtpa } from "../lib/deskFormat";
 import { cn, fmt } from "../lib/utils";
@@ -15,7 +16,7 @@ import { cn, fmt } from "../lib/utils";
 const PIN_COLORS = ["#004870", "#008673", "#3fa119"];
 const LETTERS = ["A", "B", "C"];
 
-type Row = { delivered: number; pin: SelectedSite; catchment: LocationCatchment | null; id: string; color: string; letter: string };
+type Row = { delivered: number; score: number | null; pin: SelectedSite; catchment: LocationCatchment | null; id: string; color: string; letter: string };
 
 type Metric = {
   label: string;
@@ -24,6 +25,38 @@ type Metric = {
   show: (v: number, c: LocationCatchment) => ReactNode;
   better: "high" | "low" | null;
 };
+
+/** The Location Scoring score for the tehsil nearest this pin, at the pin's own radius. */
+function rankingScore(
+  data: Dataset,
+  pin: SelectedSite,
+  minBiomassKtpa: number,
+  mode: "cbg" | "pellet"
+) {
+  const rows = suggestTalukaLocations(
+    data.talukas || [],
+    data.districts,
+    data.plants,
+    data.pelletUnits || [],
+    data.closedPlants || [],
+    { ...DEFAULT_SCAN_FILTERS, state: pin.state, district: "", radiusKm: pin.radiusKm, mode, minBiomassKtpa, minScore: 0 },
+  );
+  if (minBiomassKtpa > 0 && pin.taluka && !rows.some((row) => (row.taluka.taluka || "").toLowerCase() === pin.taluka!.toLowerCase())) {
+    return rankingScore(data, pin, 0, mode);
+  }
+  const named = pin.taluka
+    ? rows.find((row) => matchesState(row.taluka.state, pin.state) && (row.taluka.taluka || "").toLowerCase() === pin.taluka!.toLowerCase() && (row.taluka.district || "").toLowerCase() === pin.district.toLowerCase())
+    : undefined;
+  if (named) return named.score;
+  let best: (typeof rows)[number] | null = null;
+  let bestKm = Infinity;
+  for (const row of rows) {
+    if (row.taluka.lat == null || row.taluka.lon == null) continue;
+    const km = (row.taluka.lat - pin.lat) ** 2 + (row.taluka.lon - pin.lon) ** 2;
+    if (km < bestKm) { bestKm = km; best = row; }
+  }
+  return best?.score ?? null;
+}
 
 export function ComparePinsPage() {
   const { data, params, mode, loading, error } = useData();
@@ -52,7 +85,8 @@ export function ComparePinsPage() {
           })
         : null;
       const delivered = district ? priceFor(stateCodeOf(district.state, district.stateCode), "paddy", {}) : 0;
-      return { delivered, pin, catchment, id: siteId(pin), color: PIN_COLORS[i % 3], letter: LETTERS[i % 3] };
+      const score = rankingScore(data, pin, params.netBiomassSurplusKtpa, mode);
+      return { delivered, score, pin, catchment, id: siteId(pin), color: PIN_COLORS[i % 3], letter: LETTERS[i % 3] };
     });
   }, [data, pins, params, mode]);
 
@@ -108,20 +142,30 @@ export function ComparePinsPage() {
         better: null,
       },
       {
-        label: "Checks passed",
-        value: (c) => c.checks.filter((k) => k.pass).length,
-        show: (v, c) => `${v} of ${c.checks.length}`,
+        label: "Overall Feasibility Score",
+        value: (_c, r) => r.score,
+        show: (v) => `${fmt(v, 0)}/100`,
         better: "high",
       },
     ],
     [isPellet]
   );
 
+  const ranked = rows.filter((r) => r.score != null);
+  const top = ranked.length ? Math.max(...ranked.map((r) => r.score as number)) : null;
+  const winners = top == null ? [] : ranked.filter((r) => r.score === top);
+  const verdict =
+    rows.length < 2 || top == null
+      ? ""
+      : winners.length === ranked.length
+        ? `All sites score ${top}/100`
+        : `${winners.map((r) => r.pin.label).join(" and ")} ${winners.length > 1 ? "score" : "scores"} higher at ${top}/100`;
+
   const leaders = useMemo(() => {
     const out = new Map<string, string[]>();
     for (const m of metrics) {
       if (!m.better || rows.length < 2) continue;
-      const vals = rows.map((r) => (r.catchment ? m.value(r.catchment, r) : null));
+      const vals = rows.map((r) => (r.catchment || m.label === "Overall Feasibility Score" ? m.value(r.catchment as LocationCatchment, r) : null));
       const nums = vals.filter((v): v is number => v != null && Number.isFinite(v));
       if (nums.length < 2) continue;
       const best = m.better === "high" ? Math.max(...nums) : Math.min(...nums);
@@ -142,7 +186,7 @@ export function ComparePinsPage() {
     lat: r.pin.lat,
     lon: r.pin.lon,
     color: r.color,
-    label: `${r.letter}: ${r.pin.label}`,
+    label: `${r.letter}: ${r.pin.label}${r.score == null ? "" : ` · ${r.score}/100`}`,
     badge: r.letter,
   }));
   const rings: MapRing[] = rows.map((r) => ({
@@ -181,7 +225,9 @@ export function ComparePinsPage() {
               </div>
             </div>
           </div>
-          <div className="scroller scroller-fixed">
+          <div className="fit-col">
+            {verdict ? <p className="mb-1 shrink-0 text-sm font-bold text-[#06466c]">{verdict}</p> : null}
+            <div className="scroller scroller-fixed">
             <table className="w-full table-fixed border-separate border-spacing-0 text-xs">
               <colgroup>
                 <col className="w-[96px] sm:w-[150px]" />
@@ -200,6 +246,7 @@ export function ComparePinsPage() {
                       </div>
                       <div className="mt-1 truncate text-sm font-bold">{r.pin.label}</div>
                       <div className="truncate text-[11px]">{r.pin.district}, {r.pin.state}</div>
+                      {r.score == null ? null : <div className="mt-0.5 text-sm font-bold">{r.score}/100</div>}
                     </th>
                   ))}
                 </tr>
@@ -211,11 +258,11 @@ export function ComparePinsPage() {
                     <tr key={m.label} className={index % 2 ? "bg-[#f2f2f2]" : "bg-[#d9d9d9]"}>
                       <th scope="row" className="border-b border-r border-white px-2 py-1.5 text-left font-normal">{m.label}</th>
                       {rows.map((r) => {
-                        const v = r.catchment ? m.value(r.catchment, r) : null;
+                        const v = r.catchment ? m.value(r.catchment, r) : m.label === "Overall Feasibility Score" ? r.score : null;
                         return (
                           <td key={r.id} className={cn("border-b border-r border-white px-2 py-1.5 text-[#06466c]", hoverId === r.id && "bg-[#f0f6f3]")}>
                             <span className={cn("inline-block rounded-lg", lead.includes(r.id) && "-mx-1.5 bg-invest-bg px-1.5 font-bold text-invest")}>
-                              {r.catchment && v != null && Number.isFinite(v) ? m.show(v, r.catchment) : "—"}
+                              {v != null && Number.isFinite(v) && (r.catchment || m.label === "Overall Feasibility Score") ? m.show(v, r.catchment!) : "—"}
                             </span>
                           </td>
                         );
@@ -241,6 +288,7 @@ export function ComparePinsPage() {
                 </tr>
               </tfoot>
             </table>
+            </div>
           </div>
         </div>
       )}
