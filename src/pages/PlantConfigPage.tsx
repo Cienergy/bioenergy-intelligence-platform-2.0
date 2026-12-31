@@ -6,7 +6,8 @@ import { FEED_BY_ID, priceFor, stateCodeOf, type FeedId } from "../lib/feedCatal
 import { rankCrops, topCropFeeds } from "../lib/cropSuitability";
 import { rankFeeds } from "../lib/feedRank";
 import { harvestWindow } from "../lib/feedSeason";
-import { DEFAULT_DIGESTATE, DEFAULT_SIZE, DIGESTATE_OPTIONS, PACKAGING_OPTIONS, mixFromShares, normalise, PLANT_SIZES } from "../lib/economics";
+import { DEFAULT_DIGESTATE, DEFAULT_SIZE, DIGESTATE_OPTIONS, PACKAGING_OPTIONS, feedCost, mixFromShares, normalise, PLANT_SIZES } from "../lib/economics";
+import { SBF_FEED } from "../lib/pelletCosting";
 import { type MixLine, type ProductKind } from "../lib/plantDesign";
 import { useInventory } from "../lib/plantInventory";
 import { loadPlantCase, savePlantCase } from "../lib/plantCase";
@@ -104,6 +105,10 @@ export function PlantConfigPage() {
     setTarget((t) => (PLANT_SIZES[kind].includes(t) ? t : DEFAULT_SIZE[kind]));
   }, [key, product, shownIds]);
 
+  useEffect(() => {
+    setStep("feed");
+  }, [key, product]);
+
   const outputShares = useMemo(() => normalise(feeds.map((id, i) => ({ id, share: shares[i] || 0 }))), [feeds, shares]);
   const mix: MixLine[] = useMemo(() => mixFromShares(outputShares, pool, kind, target, inventory), [outputShares, pool, kind, target, inventory]);
 
@@ -137,7 +142,12 @@ export function PlantConfigPage() {
   const days = product === "cbg" ? CBG_DAYS : PELLET_DAYS;
   const suitability = district?.energyCropSuitability || ((catchment?.napierKtpa || 0) > 0 ? "High" : "—");
   const pipeKm = catchment?.pipelineKm == null ? "—" : `${fmt(catchment.pipelineKm, 0)} Km`;
-  const demandBand = (catchment?.demandTpd || 0) >= 10 ? "High" : (catchment?.demandTpd || 0) >= 3 ? "Med" : "Low";
+  const pelletDemandTpd = (catchment?.pellets || []).reduce((sum, plant) => sum + (plant.capacityTpd || 0), 0);
+  const demandTpd = product === "pellet" ? pelletDemandTpd : catchment?.demandTpd || 0;
+  const demandBand = demandTpd >= 10 ? "High" : demandTpd >= 3 ? "Med" : "Low";
+  const pelletFeeds = feeds.filter((id) => SBF_FEED[id]);
+  const needsShredder = pelletFeeds.some((id) => SBF_FEED[id]?.shredder);
+  const needsDryer = pelletFeeds.some((id) => (SBF_FEED[id]?.moisture ?? 0) >= 0.15);
 
   return (
     <div className="fit-page">
@@ -199,9 +209,9 @@ export function PlantConfigPage() {
               <div>
                 <div className="deck-label mb-2">Product demand</div>
                 <div className="grid grid-cols-[1.5fr_0.7fr_0.9fr] gap-2">
-                  <div className="deck-chip chip-teal">CNG</div>
+                  <div className="deck-chip chip-teal">{product === "pellet" ? "Pellets" : "CNG"}</div>
                   <div className={cn("deck-chip chip-white", bandColor(demandBand))}>{demandBand}</div>
-                  <div className="deck-chip chip-white">{withKtpa(tpdToKtpa(catchment.demandTpd))}</div>
+                  <div className="deck-chip chip-white">{withKtpa(tpdToKtpa(demandTpd, days))}</div>
                 </div>
               </div>
             </div>
@@ -276,7 +286,7 @@ export function PlantConfigPage() {
                       />%
                     </label>
                     <div className="deck-chip chip-lime">
-                      {feeds[index] ? Math.round(priceFor(stateCode, feeds[index], inventory.pelletPrices)) : "—"}
+                      {feeds[index] ? Math.round(product === "pellet" && district ? feedCost(feeds[index], "pellet", district, inventory) : priceFor(stateCode, feeds[index], inventory.pelletPrices)) : "—"}
                     </div>
                     <div className="deck-chip chip-lime">
                       {feeds[index] ? `${fmt((FEED_BY_ID[feeds[index]]?.moisture || 0) * 100, 0)}%` : "—"}
@@ -286,7 +296,26 @@ export function PlantConfigPage() {
               </div>
             ) : null}
 
-            {step === "plant" ? (
+            {step === "plant" && product === "pellet" ? (
+              <div className="space-y-6">
+                <ConfigRow label="Feed preparation" value={needsShredder ? "Shredder system" : "Belt feeders and conveyors"} options={needsShredder ? ["Shredder system"] : ["Belt feeders and conveyors"]} onChange={() => undefined} extras={[
+                  ["Dryer", needsDryer ? "On" : "Off", [needsDryer ? "On" : "Off"], () => undefined],
+                  ["Inlet moisture", needsDryer ? "15%" : "Below 15%", [needsDryer ? "15%" : "Below 15%"], () => undefined],
+                ]} />
+                <ConfigRow label="Size reduction" value="Hammer mill system" options={["Hammer mill system"]} onChange={() => undefined} extras={[
+                  ["Hammer inlet", needsDryer ? "15%" : "As received", [needsDryer ? "15%" : "As received"], () => undefined],
+                ]} />
+                <ConfigRow label="Pellet line" value="Two presses" options={["Two presses"]} onChange={() => undefined} extras={[
+                  ["Line pair", "2 lines", ["2 lines"], () => undefined],
+                ]} />
+                <ConfigRow label="Material handling" value="Tractor with loader" options={["Tractor with loader"]} onChange={() => undefined} extras={[
+                  ["Grabber", "Included", ["Included"], () => undefined],
+                  ["Weigh bridge", "Included", ["Included"], () => undefined],
+                ]} />
+              </div>
+            ) : null}
+
+            {step === "plant" && product === "cbg" ? (
               <div className="space-y-6">
                 <ConfigRow label="Pre-treatment" value={pretreat} options={["Shredder + Hammer", "Shredder", "Extruder"]} onChange={setPretreat} extras={[
                   ["Shredder OEM", shredder, ["Primov"], setShredder],
@@ -309,7 +338,18 @@ export function PlantConfigPage() {
               </div>
             ) : null}
 
-            {step === "product" ? (
+            {step === "product" && product === "pellet" ? (
+              <div className="space-y-6">
+                <ConfigRow label="Pellet sale" value="Ex-Factory" options={["Ex-Factory"]} onChange={() => undefined} extras={[
+                  ["Share of output", "100%", ["100%"], () => undefined],
+                ]} />
+                <ConfigRow label="Packaging" value={packaging} options={PACKAGING_OPTIONS} onChange={(value) => { setPackaging(value); persist({ packaging: value }); }} extras={[
+                  ["Bagging Line", bagging, ["In-House", "Outsourced"], setBagging],
+                ]} />
+              </div>
+            ) : null}
+
+            {step === "product" && product === "cbg" ? (
               <div className="space-y-6">
                 <div className="grid gap-2 sm:grid-cols-[minmax(0,1.9fr)_minmax(0,3fr)] items-end">
                   <div>
