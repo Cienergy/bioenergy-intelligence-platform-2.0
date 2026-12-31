@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { actionClass, FilterBar, FilterField, PageHeading, readonlyClass, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
-import { CBG_DAYS, ktpa, PELLET_DAYS, tpdToKtpa, withKtpa } from "../lib/deskFormat";
+import { CBG_DAYS, PELLET_DAYS, tpdToKtpa, withKtpa } from "../lib/deskFormat";
 import {
   buildBase,
   DEFAULT_DIGESTATE,
@@ -16,17 +16,17 @@ import {
   feedCost,
   mixFromShares,
   normalise,
-  operatingSheet,
   PLANT_SIZES,
   savedShares,
   sharesOf,
   subsidyFor,
+  unitCostSheet,
   usableFeeds,
+  type CostSheetRow,
   type Digestate,
   type EconInputs,
   type EconProduct,
   type FeedShare,
-  type SheetLine,
   type SubsidyCase,
 } from "../lib/economics";
 import type { FeedId } from "../lib/feedCatalog";
@@ -42,7 +42,7 @@ import { cn, fmt, fmtCr } from "../lib/utils";
 type Panel = "assumptions" | "returns" | "sensitivity";
 type Metric = "projectIrr" | "equityIrr" | "dscr" | "paybackYears" | "ebitdaLakh";
 type Lever = "capex" | "feed" | "size";
-type Draft = { inputs: EconInputs; a: ReturnAssumptions; capexShift: number; feedDelta: number; subsidy: SubsidyCase; sizes: number[]; costState?: string | null };
+type Draft = { inputs: EconInputs; a: ReturnAssumptions; capexShift: number; feedDelta: number; subsidy: SubsidyCase; subsidyOn: boolean; sizes: number[]; costState?: string | null };
 
 const METRICS: Record<Metric, string> = {
   projectIrr: "Project IRR",
@@ -74,6 +74,7 @@ function freshDraft(product: EconProduct, inv: InventoryConfig): Draft {
     capexShift: 0,
     feedDelta: 10,
     subsidy: "none",
+    subsidyOn: false,
     sizes: SENSITIVITY_SIZES[product],
   };
 }
@@ -109,14 +110,17 @@ function Economics({ product }: { product: EconProduct }) {
   const cbg = product === "cbg";
   const days = cbg ? CBG_DAYS : PELLET_DAYS;
   const central = cbg ? "MoPNG" : "MNRE";
-  const caseNames: Record<SubsidyCase, string> = { none: "No Subsidy", central: `${central} Subsidy`, both: `${central} + State Subsidy` };
 
   const [panel, setPanel] = useState<Panel>("assumptions");
   const [metric, setMetric] = useState<Metric>("projectIrr");
   const [year, setYear] = useState<"y1" | "y2">("y1");
   const [lever, setLever] = useState<Lever | null>("capex");
   const chart = useRef<HTMLDivElement>(null);
-  const [draft, setDraftState] = useState<Draft>(() => drafts.get(product) ?? freshDraft(product, inventory));
+  const [draft, setDraftState] = useState<Draft>(() => {
+    const savedDraft = drafts.get(product);
+    if (!savedDraft) return freshDraft(product, inventory);
+    return { ...savedDraft, subsidyOn: savedDraft.subsidyOn ?? savedDraft.subsidy !== "none" };
+  });
   const setDraft = (patch: Partial<Draft>) => {
     const next = { ...draft, ...patch };
     drafts.set(product, next);
@@ -204,8 +208,8 @@ function Economics({ product }: { product: EconProduct }) {
   const results = useMemo(() => {
     if (!base || panel !== "returns") return null;
     const run = (which: SubsidyCase) => evaluate(base, inputs, inventory, a, which);
-    return { none: run("none"), central: run("central"), both: run("both"), sheet: operatingSheet(base, inputs, inventory, util) };
-  }, [base, panel, inputs, inventory, a, util]);
+    return { none: run("none"), central: run("central"), both: run("both"), cost: unitCostSheet(base, inputs, inventory, util, a, draft.subsidyOn) };
+  }, [base, panel, inputs, inventory, a, util, draft.subsidyOn]);
   const sizeBases = useMemo(
     () =>
       panel === "sensitivity" && district && site
@@ -261,10 +265,6 @@ function Economics({ product }: { product: EconProduct }) {
   const sizeUnit = cbg ? "TPD" : "KTPA";
   const fom = <Field label="FOM" suffix="INR/ Kg" value={inputs.fomPrice} onChange={(v) => setInput({ fomPrice: v })} />;
   const lfom = <Field label="LFOM" suffix="INR/ Kg" value={inputs.lfomPrice} onChange={(v) => setInput({ lfomPrice: v })} />;
-  const capexLines = base
-    ? [...base.design.capexLines.reduce((m, l) => (l.costLakh > 0 ? m.set(l.section, (m.get(l.section) || 0) + l.costLakh) : m), new Map<string, number>())]
-    : [];
-
   return (
     <div className="fit-page relative">
       <PageHeading title="Project Economics" subtitle="Scenario-led economics with transparent assumptions and sensitivities" />
@@ -421,8 +421,8 @@ function Economics({ product }: { product: EconProduct }) {
           </section>
         </div>
       ) : results ? (
-        <div className="fit-body grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:pt-3">
-          <div className="scroller grid content-start gap-x-4 gap-y-1 sm:grid-cols-3 sm:grid-rows-[auto_auto]">
+        <div className="scroller flex min-h-0 flex-1 flex-col gap-4 lg:pt-3">
+          <div className="grid content-start gap-x-4 gap-y-1 sm:grid-cols-3 sm:grid-rows-[auto_auto]">
             {([
               ["none", "RETURNS (NO SUBSIDY)", "#eff1f5", "#004870", "#004870"],
               ["central", `RETURNS (${central} SUBSIDY)`, "#e5f4d8", "#00bca1", "#008673"],
@@ -453,9 +453,11 @@ function Economics({ product }: { product: EconProduct }) {
               );
             })}
           </div>
-          <section className="fit-col">
+          <section>
             <div className="mb-1 flex shrink-0 items-end justify-between gap-2">
               <div className="deck-label">{sheetYear === "y1" ? "Y1" : "Y2 onwards"} cost sheet</div>
+              <div className="flex items-center gap-2">
+              <SubsidySwitch on={draft.subsidyOn} onChange={(on) => setDraft({ subsidyOn: on, subsidy: on ? "both" : "none" })} />
               {ramps ? (
                 <div className="flex gap-1">
                   {([["y1", `Y1 · ${pct(a.utilisationY1)}`], ["y2", `Y2+ · ${pct(a.utilisationLater)}`]] as const).map(([id, label]) => (
@@ -463,31 +465,9 @@ function Economics({ product }: { product: EconProduct }) {
                   ))}
                 </div>
               ) : null}
+              </div>
             </div>
-            <div className="scroller scroller-fixed">
-              <table className="w-full border-separate border-spacing-0 text-xs [&_td]:border-b [&_td]:border-[#e4eeeb] [&_td]:px-2 [&_td]:py-1 [&_th]:border-b [&_th]:border-[#e4eeeb] [&_th]:px-2 [&_th]:py-1.5">
-                <thead className="sticky top-0 bg-[#00bca1] text-white">
-                  <tr><th className="text-left">Item</th><th>KTPA</th><th>Cost / Price</th><th>₹ Cr</th></tr>
-                </thead>
-                <tbody>
-                  <Head>Capital</Head>
-                  <Total label="Gross Capex" v={base.finance.capexLakh} />
-                  <Line i={0} line={{ label: `${central} Subsidy`, lakh: base.finance.centralSubsidyLakh }} />
-                  <Line i={1} line={{ label: "State Subsidy", lakh: base.finance.stateSubsidyLakh }} />
-                  <Head>Revenue</Head>
-                  {results.sheet.revenue.map((l, i) => <Line key={l.label} line={l} i={i} />)}
-                  <Total label="Total Revenue" v={results.sheet.revenueLakh} />
-                  <Head>Operating Costs</Head>
-                  {results.sheet.costs.map((l, i) => <Line key={l.label} line={l} i={i} />)}
-                  <Total label="Total Operating Cost" v={results.sheet.costLakh} />
-                  <Total label="EBITDA" v={results.sheet.ebitdaLakh} strong />
-                  <Line i={1} line={{ label: "Weighted Feed Cost", ktpa: (base.design.annualFeedT / 1000) * util, rate: `${fmt(results.sheet.weightedCost, 0)} INR/ MT`, lakh: results.sheet.feedstockLakh }} />
-                  <Head>Capex Breakdown</Head>
-                  {capexLines.map(([label, lakh], i) => <Line key={label} i={i} line={{ label, lakh }} />)}
-                  <Line i={capexLines.length} line={{ label: "Working Capital (Y1)", lakh: results.none.workingCapitalLakh }} />
-                </tbody>
-              </table>
-            </div>
+            <CostSheetTable rows={results.cost} unit={cbg ? "CBG" : "Pellets"} />
           </section>
         </div>
       ) : (
@@ -507,12 +487,7 @@ function Economics({ product }: { product: EconProduct }) {
                       <span className="deck-label mb-1 block">CAPEX change (%)</span>
                       <span className={cn(selectClass, "flex items-center bg-none font-bold")}><Num label="CAPEX change" value={draft.capexShift} min={-80} max={200} onChange={(v) => { setDraft({ capexShift: v }); chart.current?.scrollTo({ top: 0 }); }} /></span>
                     </label>
-                    <label className="block">
-                      <span className="deck-label mb-1 block">Subsidy</span>
-                      <select aria-label="Subsidy" className={selectClass} value={draft.subsidy} onChange={(e) => setDraft({ subsidy: e.target.value as SubsidyCase })}>
-                        {Object.entries(caseNames).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                      </select>
-                    </label>
+                    <SubsidySwitch on={draft.subsidyOn} onChange={(on) => setDraft({ subsidyOn: on, subsidy: on ? "both" : "none" })} />
                   </>
                 ) : lever === "feed" ? (
                   <label className="block">
@@ -542,7 +517,7 @@ function Economics({ product }: { product: EconProduct }) {
                     {shift === 0 ? "CAPEX base level" : (
                       <span className="text-[#595959]">CAPEX <span className={shift < 0 ? "text-[#3fa119]" : "text-[#c00000]"}>{shift > 0 ? "+" : ""}{shift}% from base</span></span>
                     )}
-                    {draft.subsidy === "none" ? "" : <span className="normal-case"> · {caseNames[draft.subsidy]}</span>}
+                    {draft.subsidyOn ? <span className="normal-case"> · Subsidies on</span> : null}
                   </div>
                   <div className="deck-bar min-w-[260px]">{METRICS[metric]} sensitivity</div>
                 </div>
@@ -683,28 +658,58 @@ function Product({ label, value, options, onChange, children }: { label: string;
   );
 }
 
-function Head({ children }: { children: ReactNode }) {
-  return <tr><td colSpan={4} className="bg-white pt-2! text-[10px] font-bold uppercase tracking-wide text-muted">{children}</td></tr>;
-}
-
-const Dash = () => <span className="text-[10px] text-muted">—</span>;
-
-function Line({ line, i }: { line: SheetLine; i: number }) {
+function SubsidySwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   return (
-    <tr className={i % 2 ? "bg-[#f4f7f6]" : "bg-white"}>
-      <td>{line.label}</td>
-      <td className="text-center tabular-nums">{line.ktpa == null ? <Dash /> : ktpa(line.ktpa)}</td>
-      <td className="whitespace-nowrap text-center">{line.rate ?? <Dash />}</td>
-      <td className="text-center tabular-nums">{line.lakh ? fmtCr(line.lakh) : <Dash />}</td>
-    </tr>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Subsidies"
+      onClick={() => onChange(!on)}
+      className="inline-flex items-center gap-2 rounded-lg border border-[#d5e3df] bg-white px-2.5 py-1 text-xs font-bold text-[#004870]"
+    >
+      Subsidies
+      <span className={cn("relative h-5 w-9 rounded-full", on ? "bg-[#00a78e]" : "bg-[#c5d2ce]")} aria-hidden>
+        <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow", on ? "left-[18px]" : "left-0.5")} />
+      </span>
+      <span className="w-6 text-left font-semibold text-[#102b3a]">{on ? "On" : "Off"}</span>
+    </button>
   );
 }
 
-function Total({ label, v, strong }: { label: string; v: number; strong?: boolean }) {
+function CostSheetTable({ rows, unit }: { rows: CostSheetRow[]; unit: string }) {
   return (
-    <tr className={cn("font-bold text-white", strong ? "bg-[#004870]" : "bg-[#808080]")}>
-      <td colSpan={3}>{label}</td>
-      <td className="text-center tabular-nums">{fmtCr(v)}</td>
-    </tr>
+    <div className="overflow-x-auto rounded-lg border border-[#d5e3df] bg-white">
+      <table className="w-full min-w-[760px] border-separate border-spacing-0 text-[12px] [&_td]:border-b [&_td]:border-r [&_td]:border-[#e4eeeb] [&_td]:px-2 [&_td]:py-1 [&_th]:border-b [&_th]:border-r [&_th]:border-[#d5e3df] [&_th]:px-2 [&_th]:py-1.5">
+        <thead className="bg-[#1f4e79] text-white">
+          <tr>
+            <th className="w-10 text-center">Sr</th>
+            <th className="text-left">Particulars</th>
+            <th>UoM</th>
+            <th>Unit Rate (INR)</th>
+            <th>Norm (Unit/ Kg {unit})</th>
+            <th>INR/ Kg {unit}</th>
+            <th>INR Cr. /Year</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const section = row.kind === "head" || row.kind === "total" || row.kind === "return";
+            const valueTone = row.mark === "payback" ? "bg-[#fff2cc]" : row.mark === "paybackOn" ? "bg-[#e2f0d9]" : "";
+            return (
+              <tr key={row.sr} className={section ? "bg-[#d6e3f0] font-bold" : "bg-white"}>
+                <td className="text-center tabular-nums">{row.sr}</td>
+                <td>{row.label}</td>
+                <td className="whitespace-nowrap text-center italic text-[#595959]">{row.uom}</td>
+                <td className={cn("text-center tabular-nums", row.mark === "rate" ? "bg-[#f8cbad]" : row.mark === "power" ? "bg-[#c6efce]" : "")}>{row.rate}</td>
+                <td className="text-center tabular-nums">{row.norm}</td>
+                <td className="text-center tabular-nums">{row.perKg}</td>
+                <td className={cn("text-center font-semibold tabular-nums", valueTone)}>{row.cr}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

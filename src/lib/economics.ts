@@ -8,6 +8,7 @@ import { designPlant, type MixLine, type PlantDesign } from "./plantDesign";
 import { financePlant, type FinanceResult } from "./plantFinance";
 import { plantYieldTPerT, type InventoryConfig } from "./plantInventory";
 import { projectReturns, type OperatingYear, type ProjectReturns, type ReturnAssumptions } from "./projectReturns";
+import { screeningIrr } from "./screening";
 
 export type EconProduct = "cbg" | "pellet";
 export type FeedShare = { id: FeedId; share: number };
@@ -209,6 +210,157 @@ export function operatingSheet(base: EconBase, inputs: EconInputs, inv: Inventor
 export function subsidyFor(finance: FinanceResult, which: SubsidyCase) {
   if (which === "none") return 0;
   return finance.centralSubsidyLakh + (which === "both" ? finance.stateSubsidyLakh : 0);
+}
+
+export type CostSheetRow = {
+  sr: string;
+  label: string;
+  uom: string;
+  rate: string;
+  norm: string;
+  perKg: string;
+  cr: string;
+  kind: "head" | "line" | "total" | "margin" | "return";
+  mark?: "rate" | "power" | "payback" | "paybackOn";
+};
+
+const n1 = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const n2 = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+
+/** Interest during construction: debt drawn evenly across the construction period. */
+export function idcLakh(capexLakh: number, a: ReturnAssumptions) {
+  return capexLakh * a.debtShare * a.interestRate * (Math.max(0, a.constructionMonths) / 12) * 0.5;
+}
+
+function sheetReturn(capexLakh: number, ebitdaLakh: number) {
+  const payback = ebitdaLakh > 0 ? capexLakh / ebitdaLakh : null;
+  const irr = screeningIrr(capexLakh, ebitdaLakh);
+  return {
+    payback: payback == null ? "—" : n1(payback),
+    irr: irr == null ? "—" : `${Math.round(irr * 1000) / 10}%`,
+  };
+}
+
+/** Y1 cost sheet in the unit-cost columns used on the return sheet. */
+export function unitCostSheet(
+  base: EconBase,
+  inputs: EconInputs,
+  inv: InventoryConfig,
+  util: number,
+  a: ReturnAssumptions,
+  subsidyOn: boolean
+): CostSheetRow[] {
+  const { design, finance } = base;
+  const cbg = design.product === "cbg";
+  const sheet = operatingSheet(base, inputs, inv, util);
+  const kg = design.annualOutputT * 1000 * util;
+  const perKg = (lakh: number) => (kg > 0 ? (lakh * 1e5) / kg : 0);
+  const cr = (lakh: number) => n1(lakh / 100);
+  const rows: CostSheetRow[] = [];
+  const blank = { uom: "", rate: "", norm: "", perKg: "", cr: "" };
+
+  const revenueLine = (sr: string, label: string, uom: string, rate: number, norm: number, lakh: number, mark?: CostSheetRow["mark"]) => {
+    rows.push({ sr, label, uom, rate: n2(rate), norm: n1(norm), perKg: n1(perKg(lakh)), cr: cr(lakh), kind: "line", mark });
+  };
+  const fixedCost = (sr: string, label: string, lakh: number) => {
+    rows.push({
+      sr,
+      label,
+      uom: "INR Cr p.a.",
+      rate: n1(lakh / 100),
+      norm: "1.0",
+      perKg: n1(perKg(lakh)),
+      cr: cr(lakh),
+      kind: "line",
+    });
+  };
+
+  rows.push({ sr: "1", label: "Revenue", ...blank, perKg: n1(perKg(sheet.revenueLakh)), cr: cr(sheet.revenueLakh), kind: "head" });
+  const productLakh = sheet.revenue.find((line) => line.label === (cbg ? "CBG" : "Pellets"))?.lakh ?? 0;
+  revenueLine("1.1", cbg ? "CBG Sales - Avg. Landed Cost" : "Pellet Sales - Avg. Landed Cost", "INR/ Kg", inputs.productPrice, inputs.saleShare, productLakh, "rate");
+
+  let rev = 2;
+  if (cbg) {
+    const fom = sheet.revenue.find((line) => line.label === "FOM");
+    const fomT = fom ? (fom.ktpa ?? 0) * 1000 : 0;
+    revenueLine(`1.${rev++}`, "Solid Bio-Fertilizer Sales", "INR/ Kg", inputs.fomPrice, kg > 0 ? (fomT * 1000) / kg : 0, fom?.lakh ?? 0, "rate");
+    const lfom = sheet.revenue.find((line) => line.label === "LFOM");
+    if (lfom) {
+      const lfomT = (lfom.ktpa ?? 0) * 1000;
+      revenueLine(`1.${rev++}`, "Liquid Bio-Fertilizer Sales", "INR/ Kg", inputs.lfomPrice, kg > 0 ? (lfomT * 1000) / kg : 0, lfom.lakh, "rate");
+    }
+  }
+  const carbon = sheet.revenue.find((line) => line.label === "Carbon Credits");
+  const carbonRate = (inputs.carbonUsd * inputs.fx) / 1000;
+  const carbonLakh = carbon?.lakh ?? 0;
+  const carbonPerKg = perKg(carbonLakh);
+  revenueLine(`1.${rev}`, "Estimated Carbon Credits", "INR/ Kg", carbonRate, carbonRate > 0 ? carbonPerKg / carbonRate : 0, carbonLakh, "rate");
+
+  const feedT = finance.lines.reduce((s, line) => s + line.tonnes, 0) * util;
+  const feedKgRate = sheet.weightedCost / 1000;
+  const powerT = inputs.powerTariff ?? finance.powerTariff;
+  const kwh = (design.dailyKwh > 0 ? design.dailyKwh : design.runningKw * design.hoursPerDay) * design.operatingDays * util;
+  const powerLakh = (kwh * powerT) / 1e5;
+  const omLakh = finance.rmLakh + finance.dryerLakh * util + finance.loaderLakh;
+  const sgaLakh = finance.overheadLakh + finance.corporateLakh + finance.rentLakh;
+  const transportLakh = finance.transportLakh * util;
+
+  rows.push({ sr: "2", label: "OPEX", ...blank, perKg: n1(perKg(sheet.costLakh)), cr: cr(sheet.costLakh), kind: "head" });
+  rows.push({
+    sr: "2.1",
+    label: "Feedstock Cost",
+    uom: "INR/ Kg Feed",
+    rate: n2(feedKgRate),
+    norm: n1(kg > 0 ? (feedT * 1000) / kg : 0),
+    perKg: n1(perKg(sheet.feedstockLakh)),
+    cr: cr(sheet.feedstockLakh),
+    kind: "line",
+    mark: "rate",
+  });
+  rows.push({
+    sr: "2.2",
+    label: "Electricity Cost",
+    uom: "INR/ kWh",
+    rate: n2(powerT),
+    norm: n1(kg > 0 ? kwh / kg : 0),
+    perKg: n1(perKg(powerLakh)),
+    cr: cr(powerLakh),
+    kind: "line",
+    mark: "power",
+  });
+  fixedCost("2.3", "Direct Manpower Cost", finance.labourLakh);
+  fixedCost("2.4", "Plant O&M Consumables", omLakh);
+  fixedCost("2.5", "SG&A, Insurance.", sgaLakh);
+  rows.push({
+    sr: "2.6",
+    label: "Transport Cost (incl. DCU)",
+    uom: "INR/ Kg",
+    rate: n2(kg > 0 ? (transportLakh * 1e5) / kg : 0),
+    norm: "1.0",
+    perKg: n1(perKg(transportLakh)),
+    cr: cr(transportLakh),
+    kind: "line",
+  });
+
+  rows.push({ sr: "3", label: "EBITDA", ...blank, perKg: n1(perKg(sheet.ebitdaLakh)), cr: cr(sheet.ebitdaLakh), kind: "total" });
+  const margin = sheet.revenueLakh > 0 ? `${Math.round((sheet.ebitdaLakh / sheet.revenueLakh) * 100)}%` : "—";
+  rows.push({ sr: "4", label: "EBITDA Margin", uom: "%", rate: "", norm: "", perKg: margin, cr: margin, kind: "margin" });
+
+  const gross = finance.capexLakh + idcLakh(finance.capexLakh, a);
+  const subsidy = subsidyOn ? finance.centralSubsidyLakh + finance.stateSubsidyLakh : 0;
+  const net = Math.max(0, gross - subsidy);
+  const plain = sheetReturn(gross, sheet.ebitdaLakh);
+  const supported = sheetReturn(net, sheet.ebitdaLakh);
+
+  rows.push({ sr: "5", label: "Project Return W/o Incentives", ...blank, kind: "return" });
+  rows.push({ sr: "5.1", label: "Total CAPEX incl. IDC", uom: "INR Cr", rate: "", norm: "", perKg: "", cr: cr(gross), kind: "line" });
+  rows.push({ sr: "5.2", label: "Simple Payback", uom: "Years", rate: "", norm: "", perKg: "", cr: plain.payback, kind: "line", mark: "payback" });
+  rows.push({ sr: "5.3", label: "Project IRR (10 years)", uom: "%", rate: "", norm: "", perKg: "", cr: plain.irr, kind: "line" });
+  rows.push({ sr: "6", label: "Project Return with Incentives", ...blank, kind: "return" });
+  rows.push({ sr: "6.1", label: "Total CAPEX incl. IDC + Subsidy", uom: "INR Cr", rate: "", norm: "", perKg: "", cr: cr(net), kind: "line" });
+  rows.push({ sr: "6.2", label: "Simple Payback", uom: "Years", rate: "", norm: "", perKg: "", cr: supported.payback, kind: "line", mark: "paybackOn" });
+  rows.push({ sr: "6.3", label: "Project IRR (10 years)", uom: "%", rate: "", norm: "", perKg: "", cr: supported.irr, kind: "line" });
+  return rows;
 }
 
 const asYear = (s: Sheet): OperatingYear => ({ revenue: s.revenueLakh, feedstock: s.feedstockLakh, ebitda: s.ebitdaLakh });
