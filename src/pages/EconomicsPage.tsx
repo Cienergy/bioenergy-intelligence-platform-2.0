@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { actionClass, FilterBar, FilterField, PageHeading, readonlyClass, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
-import { CBG_DAYS, PELLET_DAYS, tpdToKtpa, withKtpa } from "../lib/deskFormat";
+import { withTpd } from "../lib/deskFormat";
 import {
   buildBase,
   DEFAULT_DIGESTATE,
@@ -108,7 +108,6 @@ function Economics({ product }: { product: EconProduct }) {
   const key = siteKey(site);
   const saved = stored?.siteKey === key && stored.product === product && stored.mix.length ? stored : null;
   const cbg = product === "cbg";
-  const days = cbg ? CBG_DAYS : PELLET_DAYS;
   const central = cbg ? "MoPNG" : "MNRE";
 
   const [panel, setPanel] = useState<Panel>("assumptions");
@@ -260,9 +259,9 @@ function Economics({ product }: { product: EconProduct }) {
     const [d, p] = choice.split(", ");
     persist({ digestate: d as Digestate, packaging: p });
   };
-  const setSize = (i: number, v: number) => setDraft({ sizes: draft.sizes.map((o, j) => (j === i ? (cbg ? v : (v * 1000) / days) : o)) });
-  const sizeShown = (tpd: number) => (cbg ? tpd : round(tpdToKtpa(tpd, days)));
-  const sizeUnit = cbg ? "TPD" : "KTPA";
+  const setSize = (i: number, v: number) => setDraft({ sizes: draft.sizes.map((o, j) => (j === i ? v : o)) });
+  const sizeShown = (tpd: number) => tpd;
+  const sizeUnit = "TPD";
   const fom = <Field label="FOM" suffix="INR/ Kg" value={inputs.fomPrice} onChange={(v) => setInput({ fomPrice: v })} />;
   const lfom = <Field label="LFOM" suffix="INR/ Kg" value={inputs.lfomPrice} onChange={(v) => setInput({ lfomPrice: v })} />;
   return (
@@ -270,7 +269,7 @@ function Economics({ product }: { product: EconProduct }) {
       <PageHeading title="Project Economics" subtitle="Scenario-led economics with transparent assumptions and sensitivities" />
       {base && district ? (
         <nav className="mb-2 flex shrink-0 flex-wrap items-center gap-1.5 lg:absolute lg:right-0 lg:top-2 lg:mb-0">
-          {short ? <span className="mr-2 text-xs font-bold text-[#c00000]">Feed limited to {withKtpa(base.design.annualOutputT / 1000)}</span> : null}
+          {short ? <span className="mr-2 text-xs font-bold text-[#c00000]">Feed limited to {withTpd(base.design.outputTpd)}</span> : null}
           {([["assumptions", "Assumptions"], ["returns", "Returns"], ["sensitivity", "Sensitivity"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={panel === id} onClick={() => setPanel(id)} className={cn("rounded-lg px-3 py-1 text-xs", panel === id ? "bg-[#004870] font-bold text-white" : "bg-[#eaf3f0] text-[#102b3a]")}>
               {label}
@@ -299,7 +298,7 @@ function Economics({ product }: { product: EconProduct }) {
         </FilterField>
         <FilterField label="Plant capacity" className="lg:max-w-[130px]">
           <select className={selectClass} value={String(target)} disabled={!shares.length} onChange={(e) => persist({ target: Number(e.target.value) })}>
-            {sizes.map((s) => <option key={s} value={s}>{cbg ? `${s} TPD` : withKtpa(tpdToKtpa(s, days))}</option>)}
+            {sizes.map((s) => <option key={s} value={s}>{`${s} TPD`}</option>)}
           </select>
         </FilterField>
         {panel === "assumptions" ? (
@@ -499,7 +498,7 @@ function Economics({ product }: { product: EconProduct }) {
                     <span className="deck-label mb-1 block">Plant size ({sizeUnit})</span>
                     <div className="grid grid-cols-2 gap-1.5">
                       {draft.sizes.map((s, i) => (
-                        <span key={i} className={cn(selectClass, "flex items-center bg-none font-bold")}><Num label={`Plant size ${i + 1} (${sizeUnit})`} value={sizeShown(s)} min={0.1} max={100} onChange={(v) => setSize(i, v)} /></span>
+                        <span key={i} className={cn(selectClass, "flex items-center bg-none font-bold")}><Num label={`Plant size ${i + 1} (${sizeUnit})`} value={sizeShown(s)} min={0.1} max={250} onChange={(v) => setSize(i, v)} /></span>
                       ))}
                     </div>
                   </div>
@@ -553,7 +552,7 @@ function Economics({ product }: { product: EconProduct }) {
                         <td key={i} className="relative border-t border-[#808080] pt-2.5 text-center">
                           <span className="absolute -top-2.5 left-1/2 h-5 border-l border-[#808080]" />
                           <span className="inline-block w-14">
-                            <Num label={`Plant size ${i + 1}${tag}`} value={sizeShown(s)} min={0.1} max={100} onChange={(v) => setSize(i, v)} />
+                            <Num label={`Plant size ${i + 1}${tag}`} value={sizeShown(s)} min={0.1} max={250} onChange={(v) => setSize(i, v)} />
                           </span>
                         </td>
                       ))}

@@ -8,7 +8,7 @@ import { useInventory } from "../lib/plantInventory";
 import { usePlantCase } from "../lib/plantCase";
 import { siteKey } from "../lib/SiteContext";
 import { useSiteCatchment } from "../lib/useSiteCatchment";
-import { ktpa, PELLET_DAYS, tpdToKtpa, withKtpa } from "../lib/deskFormat";
+import { withTpd } from "../lib/deskFormat";
 import { fmt } from "../lib/utils";
 
 export function CarbonMrvPage() {
@@ -49,7 +49,7 @@ export function CarbonMrvPage() {
           <div className={readonlyClass}>{site?.taluka || site?.label || "—"}</div>
         </FilterField>
         <FilterField label="Plant capacity" className="max-w-[160px]">
-          <div className={readonlyClass}>{product === "cbg" ? `${target} TPD` : withKtpa(tpdToKtpa(target, PELLET_DAYS))}</div>
+          <div className={readonlyClass}>{withTpd(target)}</div>
         </FilterField>
       </FilterBar>
 
@@ -65,7 +65,7 @@ export function CarbonMrvPage() {
               ["Issuable credits", result.issuable],
             ] as const).map(([label, value], index) => (
               <div key={label} className="rounded-lg px-3.5 py-2.5 text-white shadow-deck" style={{ background: KPI_TONES[index] }}>
-                <div className="text-sm font-bold">{label === "Issuable credits" ? fmt(value, 0) : withKtpa(value / 1000)}</div>
+                <div className="text-sm font-bold">{label === "Issuable credits" ? fmt(value, 0) : `${fmt(value, 0)} t`}</div>
                 <div className="text-[11px]">{label}</div>
               </div>
             ))}
@@ -77,14 +77,14 @@ export function CarbonMrvPage() {
             </p>
           </div>
           <div className="fit-body grid gap-3 lg:grid-cols-2">
-            {([["Baseline (KTPA CO2e)", result.baselineLines], ["Project (KTPA CO2e)", result.projectLines]] as const).map(([title, lines]) => (
+            {([["Baseline (t CO2e)", result.baselineLines], ["Project (t CO2e)", result.projectLines]] as const).map(([title, lines]) => (
               <section key={title} className="fit-col">
                 <h2 className="deck-bar bg-[#00bca1] text-left normal-case tracking-normal">{title}</h2>
                 <ul className="scroller scroller-fixed text-xs">
                   {lines.map((line, index) => (
                     <li key={line.label} className={`flex justify-between gap-3 border-b border-[#e4eeeb] px-3 py-1.5 ${index % 2 ? "bg-[#f4f7f6]" : "bg-white"}`}>
                       <span>{line.label}</span>
-                      <span className="font-bold tabular-nums text-navy">{ktpa(line.tco2e / 1000)}</span>
+                      <span className="font-bold tabular-nums text-navy">{fmt(line.tco2e, 0)}</span>
                     </li>
                   ))}
                 </ul>

@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { actionClass, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
-import { FEED_RADII, tpdToKtpa, withKtpa } from "../lib/deskFormat";
+import { FEED_RADII, withKtpa, withTpd } from "../lib/deskFormat";
 import { priceFor, stateCodeOf } from "../lib/feedCatalog";
 import { DEFAULT_SCAN_FILTERS, suggestTalukaLocations, type TalukaSuggestion } from "../lib/scanLocations";
 import { bandFromScore } from "../lib/screening";
@@ -260,7 +260,7 @@ export function ScoringPage() {
                   ["Feedstock Availability", feedstockBand, withKtpa(selected.biomassInRadiusKtpa)],
                   ["Delivered Feedstock Cost", costBand, `${fmt(delivered, 0)} INR/ MT`],
                   ["Cultivation Suitability", selected.district?.energyCropSuitability || bandFromScore(Math.min(100, selected.totalSurplusInRadiusKtpa)), ""],
-                  ["CGD / GA Demand", demandBand, withKtpa(tpdToKtpa(selected.demandTpd))],
+                  ["CGD / GA Demand", demandBand, withTpd(selected.demandTpd)],
                   ["Pipeline Injection Optionality", pipeBand, selected.pipelineKm == null ? "—" : `${fmt(selected.pipelineKm, 0)} Km`],
                   ["Overall Feasibility Score", overall, `${selected.rankScore}/100`],
                 ] as [string, Band, string][]).map(([label, value, detail], index) => (
