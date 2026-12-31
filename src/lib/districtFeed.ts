@@ -64,7 +64,6 @@ function cropKtpa(catchment: LocationCatchment, id: string) {
 
 /** Feed pool for the selected Location catchment: PIN or district centre plus radius. */
 export function catchmentFeedPool(catchment: LocationCatchment, inv: InventoryConfig): FeedStock[] {
-  const pressMudT = catchment.mills.reduce((s, m) => s + (m.pressMudT || 0), 0);
   const caneTrashT = catchment.mills.reduce((s, m) => s + (m.caneTrashSurplusT || 0), 0);
   const rows: FeedStock[] = [
     { id: "paddy", label: FEED_BY_ID.paddy.label, availableKtpa: cropKtpa(catchment, "rice"), source: "Catchment paddy straw" },
@@ -78,7 +77,8 @@ export function catchmentFeedPool(catchment: LocationCatchment, inv: InventoryCo
       availableKtpa: caneTrashT > 0 ? caneTrashT / 1000 : catchment.caneKtpa,
       source: caneTrashT > 0 ? "Sugar mills in radius" : "Catchment cane trash",
     },
-    { id: "pressmud", label: FEED_BY_ID.pressmud.label, availableKtpa: pressMudT / 1000, source: "Sugar mills in radius" },
+    { id: "pressmud", label: FEED_BY_ID.pressmud.label, availableKtpa: catchment.pressMudKtpa, source: "Catchment press mud" },
+    { id: "mustard", label: FEED_BY_ID.mustard.label, availableKtpa: cropKtpa(catchment, "mustard"), source: "Catchment mustard stalk" },
     {
       id: "ofmsw",
       label: FEED_BY_ID.ofmsw.label,

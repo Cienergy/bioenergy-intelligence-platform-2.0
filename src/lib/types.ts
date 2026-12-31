@@ -87,6 +87,7 @@ export type District = {
   bhuvanBadge?: "ok" | "warn" | "fail" | "unknown" | null;
   bhuvanPct?: number | null;
   desPct?: number | null;
+  energyCropSuitability?: "High" | "Medium" | "Low" | null;
 };
 
 export type GA = {
@@ -138,6 +139,10 @@ export type Plant = {
   source?: string;
   lat?: number | null;
   lon?: number | null;
+  /** Resolved tehsil point, or the district centroid when tehsilBasis is "district". */
+  tehsilLat?: number;
+  tehsilLon?: number;
+  tehsilBasis?: string;
 };
 
 export type Pipeline = {
@@ -175,6 +180,10 @@ export type Taluka = {
   sugarcaneT: number;
   cottonT: number;
   soybeanT: number;
+  mustardT?: number;
+  pressMudT?: number;
+  /** Biomass is an area share of the district total. */
+  allocated?: boolean;
 };
 
 export type SugarMill = {
@@ -328,6 +337,19 @@ export function findDistrictInState(
   district: string | null | undefined
 ): District | null {
   if (!district) return null;
+  let cache = districtCache.get(districts);
+  if (!cache) districtCache.set(districts, (cache = new Map()));
+  const cacheKey = `${state}|${district}`;
+  const hit = cache.get(cacheKey);
+  if (hit !== undefined) return hit;
+  const found = resolveDistrict(districts, state, district);
+  cache.set(cacheKey, found);
+  return found;
+}
+
+const districtCache = new WeakMap<District[], Map<string, District | null>>();
+
+function resolveDistrict(districts: District[], state: string | null | undefined, district: string): District | null {
   const pool = districts.filter((d) => matchesState(d.state, state));
   if (!pool.length) return null;
 
@@ -346,7 +368,7 @@ export function findDistrictInState(
     arvalli: "arvalli",
     dohad: "dahod",
     dahod: "dahod",
-    dang: "dang",
+    dang: "dangs",
     chhotaudepur: "chhotaudepur",
     chhotaudaipur: "chhotaudepur",
   };

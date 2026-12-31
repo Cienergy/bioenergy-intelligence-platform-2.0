@@ -1,57 +1,46 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useData } from "../lib/DataContext";
-import { useSite } from "../lib/SiteContext";
 import { PLATFORM_MODULES } from "../lib/modules";
-
-function count(value: number | null | undefined) {
-  return value == null ? "—" : value.toLocaleString("en-IN");
-}
+import { cn } from "../lib/utils";
 
 export function OverviewPage() {
-  const { meta, ensureDataset } = useData();
-  const { site } = useSite();
+  const { ensureDataset } = useData();
+  const [marked, setMarked] = useState("feedstock");
   const modules = PLATFORM_MODULES.filter((mod) => mod.id !== "overview");
 
   return (
-    <div>
-      <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[#004870] md:text-[40px]">
-        Bioenergy Intelligence Platform<sup className="ml-1 text-base">TM</sup>
+    <div className="fit-page text-[#004870] md:px-2 md:pt-4">
+      <h1 className="text-3xl font-bold leading-tight tracking-tight md:text-[44px]">
+        Bioenergy Intelligence Platform<sup className="text-xl md:text-2xl">TM</sup>
       </h1>
-      <p className="mt-2 text-base text-[#3d5563]">Technology-driven decisions, from feedstock to carbon value</p>
+      <p className="mt-2 text-base text-[#3d6574] md:text-lg">Technology-driven decisions, from feedstock to carbon value</p>
 
-      <div className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-4 xl:grid-cols-5">
-        {modules.map((mod) => (
-          <Link
-            key={mod.id}
-            to={mod.to}
-            onMouseEnter={() => ensureDataset()}
-            className="flex min-h-[88px] flex-col rounded-2xl bg-[#008a76] p-4 text-white shadow-[0_10px_24px_rgba(0,72,112,0.12)] transition hover:bg-[#007866] sm:min-h-[148px]"
-          >
-            <span className="text-xs font-semibold text-[#d7f6ef]">{mod.number}</span>
-            <span className="mt-3 text-lg font-semibold leading-snug">{mod.title}</span>
-          </Link>
-        ))}
-      </div>
-
-      <dl className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
-          ["States", count(meta?.stateCount)],
-          ["Districts", count(meta?.districtCount)],
-          ["Talukas", count(meta?.talukaCount)],
-          ["CBG plants", count(meta?.plantCount)],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-xl border border-[#e1e8eb] bg-white px-4 py-3">
-            <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7b8d97]">{label}</dt>
-            <dd className="mt-1 text-2xl font-semibold text-[#004870]">{value}</dd>
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 md:my-auto md:py-8 lg:grid-cols-5">
+        {modules.map((mod, index) => (
+          <div key={mod.id} className="relative">
+            <Link
+              to={mod.to}
+              onMouseEnter={() => {
+                ensureDataset();
+                setMarked(mod.id);
+              }}
+              onFocus={() => setMarked(mod.id)}
+              className={cn(
+                "flex h-full min-h-[88px] flex-col rounded-[18px] border p-4 text-white shadow-deck transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgb(0_72_112/0.16)] lg:min-h-[170px]",
+                index % 2 ? "border-[#0b6c76] bg-[#00a38c]" : "border-[#0b6c76] bg-[#008a76]"
+              )}
+            >
+              <span className="text-xs font-bold">{mod.number}</span>
+              <span className="mt-3 text-[15px] font-bold leading-tight">{mod.title}</span>
+            </Link>
+            {marked === mod.id ? (
+              <svg viewBox="0 0 32 26" className="absolute -bottom-12 left-1/2 hidden h-7 w-8 -translate-x-1/2 lg:block" aria-hidden>
+                <path d="M16 1 31 25H1Z" fill="#8dd255" stroke="#3fa119" />
+              </svg>
+            ) : null}
           </div>
         ))}
-      </dl>
-
-      <div className="mt-6 rounded-xl bg-[#e7f6f3] px-4 py-3 text-sm text-[#004870]">
-        <span className="font-semibold">Recommended next action. </span>
-        {site
-          ? `${site.label}, ${site.district} is the active site. Continue from feedstock through carbon on that catchment.`
-          : "Complete feedstock catchment screening before locking the project site."}
       </div>
     </div>
   );

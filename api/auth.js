@@ -6,6 +6,7 @@
  * POST /api/auth?action=profile    → { name } renames the signed-in user
  */
 import { sql } from "../server/db.js";
+import { runNodeHandler } from "../server/webHandler.js";
 import {
   accountsConfigured,
   authenticate,
@@ -141,4 +142,12 @@ export default handler;
 
 export async function authHandler(req, res) {
   return handler(req, res);
+}
+
+export async function GET(request) {
+  return runNodeHandler(handler, request);
+}
+
+export async function POST(request) {
+  return runNodeHandler(handler, request);
 }

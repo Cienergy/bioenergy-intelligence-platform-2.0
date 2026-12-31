@@ -2,11 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import XLSX from "xlsx";
+import { allocateTehsils, buildResolver, parseShortlist, readCsv, resolvePellet, resolvePlant } from "./tehsils.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
 const cbgPath = path.join(root, "data", "CBG Analysis with Summary 3Y. incl.xlsx");
 const locPath = path.join(root, "data", "Location Analysis - PAN India (Investor v5).xlsx");
+const shortlistPath = path.join(root, "data", "CBG_Location_shortlist_19_11_2026.xlsx");
 // Server-only: /api/data serves these to signed-in visitors, so they must stay out of public/.
 const outDir = path.join(root, "server", "data");
 
@@ -667,16 +669,45 @@ const closedPlants = parseClosedPlants(sheetRows(locWb, "Closed Pellets-Briq Pla
 const locationCbg = parseLocationCbg(sheetRows(locWb, "CBG Plants List"));
 const triangulation = parseTriangulation(sheetRows(locWb, "Triangulation"));
 
-const plants = dedupeCbgPlants(cbgPlants, locationCbg);
+const shortlistWb = XLSX.readFile(shortlistPath, { sheets: ["District", "Gobardhan Data"] });
+const shortlist = parseShortlist(sheetRows(shortlistWb, "District"));
+const locations = readCsv(path.join(root, "data", "tehsil-locations.csv"));
+const allTalukas = [...talukas, ...allocateTehsils(locations, districtsRaw, shortlist)];
+const shortlistName = new Map(locations.map((row) => [districtKey(row.state, row.district), row.shortlist_district]));
+
 const districts = enrichDistricts(districtsRaw, {
-  talukas,
+  talukas: allTalukas,
   sugarMills,
   sawmills,
   pelletUnits,
   closedPlants,
   locationCbg,
   triangulation,
+}).map((d) => {
+  const name = shortlistName.get(districtKey(d.state, d.district)) || d.district;
+  const s = shortlist.get(`${d.stateCode}|${String(name).toLowerCase().replace(/[^a-z]/g, "")}`);
+  return { ...d, energyCropSuitability: s?.energyCrop || null };
 });
+
+const resolver = buildResolver({
+  talukas: allTalukas,
+  districts,
+  blockMap: readCsv(path.join(root, "data", "block-tehsil-map.csv")),
+});
+const overrides = new Map(readCsv(path.join(root, "data", "plant-tehsil-overrides.csv")).map((row) => [row.project_id, row]));
+const plantExtra = new Map();
+for (const r of sheetRows(shortlistWb, "Gobardhan Data").slice(2)) {
+  if (r?.[1] != null) plantExtra.set(String(r[1]), { gp: str(r[6]), village: str(r[7]), district: str(r[28]) });
+}
+for (const r of sheetRows(locWb, "CBG Plants List").slice(3)) {
+  const id = str(r?.[0]);
+  if (!id) continue;
+  const prev = plantExtra.get(id) || {};
+  plantExtra.set(id, { ...prev, gp: str(r[5]) || prev.gp, village: str(r[6]) || prev.village });
+}
+const plants = dedupeCbgPlants(cbgPlants, locationCbg).map((p) =>
+  resolvePlant(p, plantExtra.get(String(p.projectId)), resolver, overrides)
+);
 
 const payload = {
   generatedAt: new Date().toISOString(),
@@ -684,6 +715,8 @@ const payload = {
   sourceFiles: [
     "CBG Analysis with Summary 3Y. incl.xlsx",
     "Location Analysis - PAN India (Investor v5).xlsx",
+    "CBG_Location_shortlist_19_11_2026.xlsx",
+    "tehsil-locations.csv (LGD / Bharatmaps, via Datameet and indianopenmaps)",
   ],
   controlDefaults: control,
   assumptions,
@@ -692,10 +725,10 @@ const payload = {
   gas,
   plants,
   pipelines,
-  talukas,
+  talukas: allTalukas,
   sugarMills: sugarMills.filter((m) => m.include !== false),
   sawmills,
-  pelletUnits: pelletUnits.filter((p) => p.include),
+  pelletUnits: pelletUnits.filter((p) => p.include).map((p) => resolvePellet(p, resolver)),
   closedPlants,
   triangulation,
   meta: {
@@ -704,12 +737,12 @@ const payload = {
     plantCount: plants.length,
     pipelineCount: pipelines.length,
     stateCount: new Set(districts.map((d) => d.state).filter(Boolean)).size,
-    talukaCount: talukas.length,
+    talukaCount: allTalukas.length,
     sugarMillCount: sugarMills.filter((m) => m.include !== false).length,
     sawmillCount: sawmills.length,
     pelletUnitCount: pelletUnits.filter((p) => p.include).length,
     closedPlantCount: closedPlants.length,
-    locationStateCount: new Set(talukas.map((t) => t.state).filter(Boolean)).size,
+    locationStateCount: new Set(allTalukas.map((t) => t.state).filter(Boolean)).size,
   },
 };
 

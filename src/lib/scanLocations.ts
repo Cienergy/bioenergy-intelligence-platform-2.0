@@ -12,6 +12,8 @@ import type {
   Taluka,
 } from "./types";
 import { matchesState, normalizeStateName } from "./types";
+import { isOperational } from "./deskFormat";
+import { nearestPipelineKm } from "./pipelineDistance";
 import { haversineKm } from "./utils";
 import { fmt } from "./utils";
 
@@ -112,7 +114,7 @@ function biomassTons(t: Taluka, kind: BiomassKind): number {
 }
 
 function fieldStrawTons(t: Taluka) {
-  return (t.riceT || 0) + (t.wheatT || 0) + (t.maizeT || 0) + (t.cottonT || 0);
+  return (t.riceT || 0) + (t.wheatT || 0) + (t.maizeT || 0) + (t.cottonT || 0) + (t.mustardT || 0);
 }
 
 function findDistrict(districts: District[], state: string | null, district: string | null) {
@@ -189,6 +191,53 @@ function bandOf(score: number): "high" | "med" | "low" {
   return "low";
 }
 
+export type ScoreInputs = {
+  biomassKtpa: number;
+  minBiomassKtpa: number;
+  pipelineKm: number | null;
+  pipelineOk: boolean;
+  maxPipelineKm: number;
+  demandTpd: number;
+  industrialKtpa: number;
+  competitors: number;
+  passCount: number;
+  closedIn: number;
+  pellet: boolean;
+};
+
+/** Overall feasibility score out of 100, shared by the ranking and Compare Sites. */
+export function feasibilityScore(s: ScoreInputs) {
+  let score = 0;
+  const target = Math.max(s.minBiomassKtpa, 50);
+  if (s.biomassKtpa >= target * 3) score += 40;
+  else if (s.biomassKtpa >= target * 2) score += 32;
+  else if (s.biomassKtpa >= target) score += 22;
+  else score += 10;
+
+  if (s.pipelineKm != null) {
+    if (s.pipelineKm <= 25) score += 20;
+    else if (s.pipelineKm <= 75) score += 15;
+    else if (s.pipelineKm <= s.maxPipelineKm) score += 8;
+  } else if (s.pipelineOk) score += 12;
+
+  if (!s.pellet) {
+    if (s.demandTpd >= 50) score += 15;
+    else if (s.demandTpd >= 10) score += 10;
+    else if (s.demandTpd >= 3) score += 6;
+  } else if (s.industrialKtpa >= 50) score += 15;
+  else if (s.industrialKtpa >= 10) score += 10;
+  else score += 4;
+
+  if (s.competitors === 0) score += 15;
+  else if (s.competitors <= 3) score += 12;
+  else if (s.competitors <= 8) score += 7;
+  else score += 2;
+
+  score += Math.min(10, s.passCount);
+  if (s.pellet && s.closedIn >= 1) score += 3;
+  return Math.min(100, Math.round(score));
+}
+
 export function suggestTalukaLocations(
   talukas: Taluka[],
   districts: District[],
@@ -222,12 +271,15 @@ export function suggestTalukaLocations(
   // CBG plants usually lack lat/lon — count by district of talukas inside the radius
   const plantsByDistrict = new Map<string, number>();
   for (const p of plants) {
-    if (!p.district) continue;
+    if (!p.district || !isOperational(p.status)) continue;
     const key = `${normalizeStateName(p.state)}|${(p.district || "").toLowerCase()}`;
     plantsByDistrict.set(key, (plantsByDistrict.get(key) || 0) + 1);
   }
 
   const rows: TalukaSuggestion[] = [];
+  const keyOf = new Map<Taluka, string>();
+  for (const t of nearbyPool) if (t.district) keyOf.set(t, `${normalizeStateName(t.state)}|${t.district.toLowerCase()}`);
+  const resolved = new Map<string, District | null>();
 
   for (const t of pool) {
     const center = { lat: t.lat!, lon: t.lon! };
@@ -248,9 +300,8 @@ export function suggestTalukaLocations(
       fieldT += fieldStrawTons(o);
       caneT += o.sugarcaneT || 0;
       industrialT += (o.sawdustT || 0) + (o.mswT || 0) + (o.soybeanT || 0);
-      if (o.district) {
-        districtsHit.add(`${normalizeStateName(o.state)}|${o.district.toLowerCase()}`);
-      }
+      const hitKey = keyOf.get(o);
+      if (hitKey) districtsHit.add(hitKey);
     }
 
     const biomassKtpa = biomassT / 1000;
@@ -280,8 +331,12 @@ export function suggestTalukaLocations(
     if (filters.maxCompetitors != null && competitors > filters.maxCompetitors) continue;
 
     const districtKey = `${normalizeStateName(t.state)}|${(t.district || "").toLowerCase().replace(/\s+/g, " ")}`;
-    const district = districtsByName.get(districtKey) || findDistrict(districts, t.state, t.district);
-    const pipelineKm = district?.pipelineDistanceKm ?? null;
+    if (!resolved.has(districtKey)) resolved.set(districtKey, districtsByName.get(districtKey) || findDistrict(districts, t.state, t.district));
+    const district = resolved.get(districtKey) || null;
+    const pipelineKm =
+      t.lat != null && t.lon != null
+        ? nearestPipelineKm({ lat: t.lat, lon: t.lon }, district?.pipelineName, district?.pipelineDistanceKm)
+        : (district?.pipelineDistanceKm ?? null);
     const pipelineOk =
       !!district?.flagNearestPipeline ||
       (pipelineKm != null && pipelineKm <= filters.maxPipelineKm) ||
@@ -360,38 +415,19 @@ export function suggestTalukaLocations(
 
     const passCount = checks.filter((c) => c.pass).length;
 
-    let score = 0;
-    const target = Math.max(filters.minBiomassKtpa, 50);
-    if (biomassKtpa >= target * 3) score += 40;
-    else if (biomassKtpa >= target * 2) score += 32;
-    else if (biomassKtpa >= target) score += 22;
-    else score += 10;
-
-    if (pipelineKm != null) {
-      if (pipelineKm <= 25) score += 20;
-      else if (pipelineKm <= 75) score += 15;
-      else if (pipelineKm <= filters.maxPipelineKm) score += 8;
-    } else if (pipelineOk) score += 12;
-
-    if (!isPellet) {
-      if (demandTpd >= 50) score += 15;
-      else if (demandTpd >= 10) score += 10;
-      else if (demandTpd >= 3) score += 6;
-    } else {
-      // Pellets: industrial offtake proxies (mills / sawdust)
-      if (industrialKtpa >= 50) score += 15;
-      else if (industrialKtpa >= 10) score += 10;
-      else score += 4;
-    }
-
-    if (competitors === 0) score += 15;
-    else if (competitors <= 3) score += 12;
-    else if (competitors <= 8) score += 7;
-    else score += 2;
-
-    score += Math.min(10, passCount);
-    if (isPellet && closedIn >= 1) score += 3;
-    score = Math.min(100, Math.round(score));
+    const score = feasibilityScore({
+      biomassKtpa,
+      minBiomassKtpa: filters.minBiomassKtpa,
+      pipelineKm,
+      pipelineOk,
+      maxPipelineKm: filters.maxPipelineKm,
+      demandTpd,
+      industrialKtpa,
+      competitors,
+      passCount,
+      closedIn,
+      pellet: isPellet,
+    });
 
     if (score < filters.minScore) continue;
 

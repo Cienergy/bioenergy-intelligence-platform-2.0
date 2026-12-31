@@ -12,6 +12,11 @@ export type PlantCase = {
   mix: MixLine[];
   targetOutputTpd: number | null;
   poolAvail?: Partial<Record<string, number>>;
+  /** Share of output from each feed, in percent. */
+  shares?: { id: FeedId; share: number }[];
+  saleMode?: string;
+  digestate?: string;
+  packaging?: string;
 };
 
 const listeners = new Set<() => void>();

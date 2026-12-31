@@ -27,6 +27,8 @@ type SiteCtx = {
   site: SelectedSite | null;
   pins: SelectedSite[];
   pinSite: (site: SelectedSite) => PinResult;
+  /** Swap the active site for another location. */
+  replaceSite: (site: SelectedSite) => void;
   unpinSite: (id: string) => void;
   activateSite: (id: string) => void;
   setRadius: (radiusKm: number) => void;
@@ -128,6 +130,21 @@ export function SiteProvider({ children }: { children: ReactNode }) {
     return { ok: true };
   }, []);
 
+  const replaceSite = useCallback((next: SelectedSite) => {
+    const id = siteId(next);
+    const prev = pinsRef.current;
+    let updated = prev;
+    if (!prev.some((pin) => siteId(pin) === id)) {
+      updated = prev.some((pin) => siteId(pin) === activeId)
+        ? prev.map((pin) => (siteId(pin) === activeId ? next : pin))
+        : [...prev, next];
+    }
+    pinsRef.current = updated;
+    setPins(updated);
+    setActiveId(id);
+    persist(updated, id);
+  }, [activeId]);
+
   const unpinSite = useCallback((id: string) => {
     setPins((prev) => {
       const updated = prev.filter((pin) => siteId(pin) !== id);
@@ -162,8 +179,8 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ site, pins, pinSite, unpinSite, activateSite, setRadius, clearSite }),
-    [site, pins, pinSite, unpinSite, activateSite, setRadius, clearSite]
+    () => ({ site, pins, pinSite, replaceSite, unpinSite, activateSite, setRadius, clearSite }),
+    [site, pins, pinSite, replaceSite, unpinSite, activateSite, setRadius, clearSite]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

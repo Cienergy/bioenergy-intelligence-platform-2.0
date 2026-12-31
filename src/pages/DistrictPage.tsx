@@ -22,6 +22,7 @@ import {
 } from "../lib/feasibility";
 import { buildGasCatchment } from "../lib/gasCatchment";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
+import { districtPipelineKm } from "../lib/pipelineDistance";
 import { findDistrictInState, matchesState, type District } from "../lib/types";
 import { useSite } from "../lib/SiteContext";
 import { cn } from "../lib/utils";
@@ -411,7 +412,7 @@ export function DistrictPage() {
           />
           <Stat
             label="Pipeline"
-            value={selected.pipelineDistanceKm != null ? `${fmt(selected.pipelineDistanceKm, 0)} km` : "—"}
+            value={districtPipelineKm(selected) != null ? `${fmt(districtPipelineKm(selected), 0)} km` : "—"}
           />
         </div>
 

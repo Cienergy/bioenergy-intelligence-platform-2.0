@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react";
-import { ActionButton, FilterBar, FilterField, NeedSite, PageHeading, selectClass } from "../components/SiteFilters";
+import { useMemo } from "react";
+import { FilterBar, FilterField, PageHeading, KPI_TONES, readonlyClass } from "../components/SiteFilters";
 import { carbonForPlant } from "../lib/plantCarbon";
 import { useData } from "../lib/DataContext";
-import { defaultMix, designPlant } from "../lib/plantDesign";
+import { DEFAULT_SIZE, defaultShares, mixFromShares } from "../lib/economics";
+import { designPlant } from "../lib/plantDesign";
 import { useInventory } from "../lib/plantInventory";
 import { usePlantCase } from "../lib/plantCase";
 import { siteKey } from "../lib/SiteContext";
 import { useSiteCatchment } from "../lib/useSiteCatchment";
+import { ktpa, PELLET_DAYS, tpdToKtpa, withKtpa } from "../lib/deskFormat";
 import { fmt } from "../lib/utils";
 
 export function CarbonMrvPage() {
@@ -14,97 +16,81 @@ export function CarbonMrvPage() {
   const { inventory } = useInventory();
   const { site, district, pool } = useSiteCatchment();
   const saved = usePlantCase();
-  const [ready, setReady] = useState(false);
   const key = siteKey(site);
   const product = mode === "pellet" ? "pellet" : "cbg";
-  const target = saved?.siteKey === key && saved.targetOutputTpd ? saved.targetOutputTpd : product === "cbg" ? 10 : 20;
+  const target = saved?.siteKey === key && saved.targetOutputTpd ? saved.targetOutputTpd : DEFAULT_SIZE[product];
 
   const mix = useMemo(() => {
     if (!pool.length) return [];
     if (saved?.siteKey === key && saved.mix.length && saved.product === product) return saved.mix;
-    return defaultMix(pool, product);
-  }, [pool, saved, key, product]);
+    return district ? mixFromShares(defaultShares(pool, product, district, inventory), pool, product, target, inventory) : [];
+  }, [pool, saved, key, product, district, target, inventory]);
 
   const result = useMemo(() => {
-    if (!ready || !site || !district || !mix.length) return null;
+    if (!site || !district || !mix.length) return null;
     const design = designPlant({ product, mix, inv: inventory, targetOutputTpd: target, stateCode: district.stateCode });
     return carbonForPlant(design, site.radiusKm);
-  }, [ready, site, district, mix, product, inventory, target]);
+  }, [site, district, mix, product, inventory, target]);
 
-  if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading the desk dataset…</div>;
+  if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
 
   return (
-    <div>
-      <PageHeading title="Carbon & MRV" subtitle="Baseline emissions, project emissions, and credits for the selected plant" />
+    <div className="fit-page">
+      <PageHeading title="Carbon & MRV" />
       <FilterBar>
-        <FilterField label="Active site">
-          <div className={selectClass + " flex items-center"}>{site ? `${site.label}, ${site.district}` : "No site pinned"}</div>
+        <FilterField label="State" className="lg:max-w-[170px]">
+          <div className={readonlyClass}>{site?.state || "—"}</div>
+        </FilterField>
+        <FilterField label="District" className="lg:max-w-[160px]">
+          <div className={readonlyClass}>{site?.district || "—"}</div>
+        </FilterField>
+        <FilterField label="Tehsil" className="lg:max-w-[180px]">
+          <div className={readonlyClass}>{site?.taluka || site?.label || "—"}</div>
         </FilterField>
         <FilterField label="Plant capacity" className="max-w-[160px]">
-          <div className={selectClass + " flex items-center"}>{fmt(target, 1)} TPD</div>
+          <div className={readonlyClass}>{product === "cbg" ? `${target} TPD` : withKtpa(tpdToKtpa(target, PELLET_DAYS))}</div>
         </FilterField>
-        <ActionButton onClick={() => setReady(true)} disabled={!site || !mix.length}>
-          Calculate credits
-        </ActionButton>
       </FilterBar>
 
-      {!site ? (
-        <NeedSite text="Pin a site before calculating carbon credits." />
-      ) : !result ? (
-        <NeedSite text="Calculate credits for the active plant case." />
+      {!result ? (
+        <div className="desk-empty flex flex-1 items-center justify-center">Pin a site on Feedstock or Location Scoring to see the carbon balance.</div>
       ) : (
-        <div className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-4">
-            {[
-              ["Baseline", `${fmt(result.baselineT, 0)} tCO2e`],
-              ["Project emissions", `${fmt(result.projectT, 0)} tCO2e`],
-              ["Net reduction", `${fmt(result.netT, 0)} tCO2e`],
-              ["Issuable credits", `${fmt(result.issuable, 0)} t`],
-            ].map(([label, value], index) => (
-              <div key={label} className="rounded-lg px-4 py-3 text-white" style={{ background: ["#02594c", "#0b7d6c", "#00a38c", "#00a78e"][index] }}>
-                <div className="text-lg font-semibold">{value}</div>
-                <div className="text-xs text-white/85">{label}</div>
+        <div className="fit-col flex-1 gap-3">
+          <div className="grid shrink-0 gap-3 md:grid-cols-4">
+            {([
+              ["Baseline (CO2e)", result.baselineT],
+              ["Project emissions (CO2e)", result.projectT],
+              ["Net reduction (CO2e)", result.netT],
+              ["Issuable credits", result.issuable],
+            ] as const).map(([label, value], index) => (
+              <div key={label} className="rounded-lg px-3.5 py-2.5 text-white shadow-deck" style={{ background: KPI_TONES[index] }}>
+                <div className="text-sm font-bold">{label === "Issuable credits" ? fmt(value, 0) : withKtpa(value / 1000)}</div>
+                <div className="text-[11px]">{label}</div>
               </div>
             ))}
           </div>
-          <div className="rounded-lg border border-line bg-white p-4">
-            <div className="text-sm font-semibold text-navy">Credit value</div>
-            <p className="mt-1 text-sm text-muted">
+          <div className="desk-stat shrink-0 px-3 py-2.5">
+            <div className="deck-label">Credit value</div>
+            <p className="mt-1 text-xs text-ink">
               ₹ {fmt(result.revenueInr, 0)} at ₹ {fmt(result.priceInr, 0)} per credit, before the handling loss. After loss: ₹ {fmt(result.revenueAfterLossInr, 0)}.
             </p>
           </div>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <section className="rounded-lg border border-line bg-white p-4">
-              <h2 className="text-sm font-semibold text-navy">Baseline</h2>
-              <ul className="mt-2 space-y-2 text-sm">
-                {result.baselineLines.map((line) => (
-                  <li key={line.label} className="flex justify-between gap-3">
-                    <span>{line.label}</span>
-                    <span className="font-semibold tabular-nums">{fmt(line.tco2e, 0)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-            <section className="rounded-lg border border-line bg-white p-4">
-              <h2 className="text-sm font-semibold text-navy">Project</h2>
-              <ul className="mt-2 space-y-2 text-sm">
-                {result.projectLines.map((line) => (
-                  <li key={line.label} className="flex justify-between gap-3">
-                    <span>{line.label}</span>
-                    <span className="font-semibold tabular-nums">{fmt(line.tco2e, 0)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+          <div className="fit-body grid gap-3 lg:grid-cols-2">
+            {([["Baseline (KTPA CO2e)", result.baselineLines], ["Project (KTPA CO2e)", result.projectLines]] as const).map(([title, lines]) => (
+              <section key={title} className="fit-col">
+                <h2 className="deck-bar bg-[#00bca1] text-left normal-case tracking-normal">{title}</h2>
+                <ul className="scroller scroller-fixed text-xs">
+                  {lines.map((line, index) => (
+                    <li key={line.label} className={`flex justify-between gap-3 border-b border-[#e4eeeb] px-3 py-1.5 ${index % 2 ? "bg-[#f4f7f6]" : "bg-white"}`}>
+                      <span>{line.label}</span>
+                      <span className="font-bold tabular-nums text-navy">{ktpa(line.tco2e / 1000)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
-          {result.notes.length ? (
-            <ul className="list-disc space-y-1 pl-5 text-xs text-muted">
-              {result.notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          ) : null}
         </div>
       )}
     </div>

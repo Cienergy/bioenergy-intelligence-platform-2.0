@@ -1,5 +1,6 @@
 import type { BusinessMode, ControlParams, District, Plant } from "./types";
 import { plantsInDistrict } from "./feasibility";
+import { districtPipelineKm } from "./pipelineDistance";
 import { fmt } from "./utils";
 
 export type CapsFactorId = "cultivation" | "available" | "competition" | "transport";
@@ -108,7 +109,7 @@ export function assessCaps(
 
   // —— S: Sell (route to market — pipeline + haul anchors) ——
   let sPts = 0;
-  const dist = d.pipelineDistanceKm;
+  const dist = districtPipelineKm(d);
   if (dist != null) {
     if (dist <= params.pipelineDirectKm) sPts += 50;
     else if (dist <= params.pipelineCascadeKm) sPts += 32;
