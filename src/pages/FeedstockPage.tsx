@@ -17,11 +17,9 @@ import {
   plantStatus,
   km,
   qty,
-  CBG_DAYS,
   FEED_RADII,
-  PELLET_DAYS,
-  tpdToKtpa,
   withKtpa,
+  withTpd,
   shortName,
   statusRank,
 } from "../lib/deskFormat";
@@ -230,8 +228,8 @@ export function FeedstockPage() {
   const pelletCapacity = catchment?.pellets.filter((plant) => /operat|functional|commission|construction/i.test(plant.status || "")) ?? [];
   const pelletTpd = pelletCapacity.reduce((sum, plant) => sum + (plant.capacityTpd || 0), 0);
   const biomassKtpa = catchment?.totalSurplusKtpa ?? 0;
-  const demandKtpa =
-    tpdToKtpa(cbgShown.reduce((sum, plant) => sum + plantFeedTpd(plant), 0), CBG_DAYS) + tpdToKtpa(pelletOps.reduce((sum, plant) => sum + (plant.capacityTpd || 0), 0), PELLET_DAYS);
+  const demandTpd =
+    cbgShown.reduce((sum, plant) => sum + plantFeedTpd(plant), 0) + pelletOps.reduce((sum, plant) => sum + (plant.capacityTpd || 0), 0);
   const cngDemand = host ? (host.grossTpdCng || 0) * 0.03 : 0;
   const pngDemand = host ? (host.pngHh || 0) * 0.000335 * 0.03 : 0;
 
@@ -308,25 +306,25 @@ export function FeedstockPage() {
         <div className="fit-body grid min-h-0 flex-1 gap-3 lg:grid-cols-[232px_minmax(0,1fr)]">
           <div className="scroller flex min-h-0 flex-col gap-3 p-1 pr-1.5">
             <KpiCard tone={0} active={view === "biomass"} value={withKtpa(biomassKtpa)} label="Available Biomass In Catchment" onClick={() => setView("biomass")} />
-            <KpiCard tone={1} active={view === "map"} value={withKtpa(demandKtpa)} label="Aggregate Competitive Demand" onClick={() => setView("map")} />
+            <KpiCard tone={1} active={view === "map"} value={withTpd(demandTpd)} label="Aggregate Competitive Demand" onClick={() => setView("map")} />
             <KpiCard
               tone={2}
               active={view === "cbg"}
-              value={`${cbgCapacity.length} plants | ${withKtpa(tpdToKtpa(cbgTpd))} Capacity`}
+              value={`${cbgCapacity.length} plants | ${withTpd(cbgTpd)} Capacity`}
               label="CBG Plants in Catchment"
               onClick={() => setView("cbg")}
             />
             <KpiCard
               tone={3}
               active={view === "sbf"}
-              value={`${pelletCapacity.length} plants | ${withKtpa(tpdToKtpa(pelletTpd, PELLET_DAYS))} Capacity`}
+              value={`${pelletCapacity.length} plants | ${withTpd(pelletTpd)} Capacity`}
               label="Solid Biofuels Plants in Catchment"
               onClick={() => setView("sbf")}
             />
             <KpiCard
               tone={4}
               active={view === "gas"}
-              value={`${fmt(host?.cngStations ?? 0, 0)} CNG ROs | ${withKtpa(tpdToKtpa(catchment.regionDemandTpd))}`}
+              value={`${fmt(host?.cngStations ?? 0, 0)} CNG ROs | ${withTpd(catchment.regionDemandTpd)}`}
               label="Natural Gas Demand in the region"
               onClick={() => setView("gas")}
             />
@@ -396,16 +394,16 @@ export function FeedstockPage() {
                 <DataTable
                   filterable
                   numeric={[2, 3]}
-                  headers={["District", "Tehsil", "Km", "Plant KTPA", "Status", "Owner"]}
+                  headers={["District", "Tehsil", "Km", "Plant TPD", "Status", "Owner"]}
                   rows={plantRows.map((plant) => [
                     shortName(plant.district),
                     plant.block ? shortName(plant.block) : "—",
                     km(plant.distanceKm),
-                    qty(tpdToKtpa(plant.capacityTpd)),
+                    qty(plant.capacityTpd),
                     plantStatus(plant.status),
                     ownerName(plant.plantName, plant.entityName),
                   ])}
-                  total={["Total", "", "", qty(tpdToKtpa(cbgTpd)), "", ""]}
+                  total={["Total", "", "", qty(cbgTpd), "", ""]}
                 />
               </div>
             ) : null}
@@ -416,16 +414,16 @@ export function FeedstockPage() {
                 <DataTable
                   filterable
                   numeric={[2, 3]}
-                  headers={["District", "Tehsil", "Km", "Plant KTPA", "Status", "Owner"]}
+                  headers={["District", "Tehsil", "Km", "Plant TPD", "Status", "Owner"]}
                   rows={catchment.pellets.map((plant) => [
                     plant.district || "—",
                     plant.taluka || "—",
                     km(plant.distanceKm),
-                    qty(tpdToKtpa(plant.capacityTpd, PELLET_DAYS)),
+                    qty(plant.capacityTpd),
                     plantStatus(plant.status) === "Other" ? shortName(plant.status) : plantStatus(plant.status),
                     shortName(plant.company),
                   ])}
-                  total={["Total", "", "", qty(tpdToKtpa(pelletTpd, PELLET_DAYS)), "", ""]}
+                  total={["Total", "", "", qty(pelletTpd), "", ""]}
                 />
               </div>
             ) : null}
@@ -436,19 +434,19 @@ export function FeedstockPage() {
                 <dl className="mt-2 grid gap-2 sm:grid-cols-2">
                   <div className="desk-stat px-3 py-2.5">
                     <dt className="text-xs text-muted">District CBG Demand</dt>
-                    <dd className="text-base font-bold text-navy">{withKtpa(tpdToKtpa(catchment.demandTpd))}</dd>
+                    <dd className="text-base font-bold text-navy">{withTpd(catchment.demandTpd)}</dd>
                   </div>
                   <div className="desk-stat px-3 py-2.5">
                     <dt className="text-xs text-muted">Catchment CBG Demand</dt>
-                    <dd className="text-base font-bold text-navy">{withKtpa(tpdToKtpa(catchment.regionDemandTpd))}</dd>
+                    <dd className="text-base font-bold text-navy">{withTpd(catchment.regionDemandTpd)}</dd>
                   </div>
                   <div className="desk-stat px-3 py-2.5">
                     <dt className="text-xs text-muted">CNG (3%)</dt>
-                    <dd className="text-base font-bold text-navy">{withKtpa(tpdToKtpa(cngDemand))}</dd>
+                    <dd className="text-base font-bold text-navy">{withTpd(cngDemand)}</dd>
                   </div>
                   <div className="desk-stat px-3 py-2.5">
                     <dt className="text-xs text-muted">PNG (3%)</dt>
-                    <dd className="text-base font-bold text-navy">{withKtpa(tpdToKtpa(pngDemand))}</dd>
+                    <dd className="text-base font-bold text-navy">{withTpd(pngDemand)}</dd>
                   </div>
                   <div className="desk-stat px-3 py-2.5">
                     <dt className="text-xs text-muted">CNG ROs</dt>

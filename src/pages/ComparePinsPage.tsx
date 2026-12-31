@@ -13,7 +13,7 @@ import { priceFor, stateCodeOf } from "../lib/feedCatalog";
 import { rankCrops } from "../lib/cropSuitability";
 import { catchmentFeedPool } from "../lib/districtFeed";
 import { useInventory } from "../lib/plantInventory";
-import { feedLabel, tpdToKtpa, withKtpa } from "../lib/deskFormat";
+import { feedLabel, withKtpa, withTpd } from "../lib/deskFormat";
 import { cn, fmt } from "../lib/utils";
 
 const PIN_COLORS = ["#004870", "#008673", "#3fa119"];
@@ -138,7 +138,7 @@ export function ComparePinsPage() {
         : {
             label: "CGD / GA Demand",
             value: (c) => c.demandTpd,
-            show: (v) => withKtpa(tpdToKtpa(v)),
+            show: (v) => withTpd(v),
             better: "high",
           },
       {

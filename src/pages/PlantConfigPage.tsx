@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActionButton, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
-import { CBG_DAYS, FEED_RADII, feedLabel, ktpa, PELLET_DAYS, tpdToKtpa, withKtpa } from "../lib/deskFormat";
+import { FEED_RADII, feedLabel, withKtpa, withTpd } from "../lib/deskFormat";
 import { FEED_BY_ID, priceFor, stateCodeOf, type FeedId } from "../lib/feedCatalog";
 import { rankCrops, topCropFeeds } from "../lib/cropSuitability";
 import { rankFeeds } from "../lib/feedRank";
@@ -140,7 +140,6 @@ export function PlantConfigPage() {
   if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-sm text-pass">{error || "Dataset unavailable"}</div>;
 
-  const days = product === "cbg" ? CBG_DAYS : PELLET_DAYS;
   const suitability = district?.energyCropSuitability || ((catchment?.napierKtpa || 0) > 0 ? "High" : "—");
   const pipeKm = catchment?.pipelineKm == null ? "—" : `${fmt(catchment.pipelineKm, 0)} Km`;
   const pelletDemandTpd = (catchment?.pellets || []).reduce((sum, plant) => sum + (plant.capacityTpd || 0), 0);
@@ -212,7 +211,7 @@ export function PlantConfigPage() {
                 <div className="grid grid-cols-[1.5fr_0.7fr_0.9fr] gap-2">
                   <div className="deck-chip chip-teal">{product === "pellet" ? "Pellets" : "CNG"}</div>
                   <div className={cn("deck-chip chip-white", bandColor(demandBand))}>{demandBand}</div>
-                  <div className="deck-chip chip-white">{withKtpa(tpdToKtpa(demandTpd, days))}</div>
+                  <div className="deck-chip chip-white">{withTpd(demandTpd)}</div>
                 </div>
               </div>
             </div>
@@ -242,10 +241,10 @@ export function PlantConfigPage() {
                     <div className="deck-chip chip-navy">{product === "cbg" ? "CBG Plant" : "Pellet Plant"}</div>
                   </div>
                   <label>
-                    <div className="deck-caption mb-1">{product === "cbg" ? "TPD" : "KTPA"}</div>
+                    <div className="deck-caption mb-1">TPD</div>
                     <select className="deck-chip chip-lime w-full pl-4" value={String(target)} onChange={(e) => setTarget(Number(e.target.value))}>
                       {SIZES.map((size) => (
-                        <option key={size} value={size}>{product === "cbg" ? size : ktpa(tpdToKtpa(size, days))}</option>
+                        <option key={size} value={size}>{size}</option>
                       ))}
                     </select>
                   </label>

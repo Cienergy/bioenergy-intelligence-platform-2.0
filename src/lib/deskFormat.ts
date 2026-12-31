@@ -93,6 +93,10 @@ export function withKtpa(value: number | null | undefined) {
   return `${ktpa(value)} KTPA`;
 }
 
+export function withTpd(value: number | null | undefined) {
+  return `${ktpa(value)} TPD`;
+}
+
 /** Table cell: missing or zero quantities show as a dash. */
 export function qty(value: number | null | undefined) {
   if (value == null || !Number.isFinite(value) || value === 0) return "—";
