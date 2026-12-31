@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { ActionButton, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
 import { FEED_RADII, feedLabel, withKtpa, withTpd } from "../lib/deskFormat";
@@ -9,7 +8,7 @@ import { rankFeeds } from "../lib/feedRank";
 import { harvestWindow } from "../lib/feedSeason";
 import { DEFAULT_DIGESTATE, DEFAULT_SHARES, DEFAULT_SIZE, DIGESTATE_OPTIONS, PACKAGING_OPTIONS, feedCost, mixFromShares, normalise, PLANT_SIZES } from "../lib/economics";
 import { SBF_FEED } from "../lib/pelletCosting";
-import { type MixLine, type ProductKind } from "../lib/plantDesign";
+import { designPlant, type MixLine, type PlantDesign, type ProductKind } from "../lib/plantDesign";
 import { useInventory } from "../lib/plantInventory";
 import { loadPlantCase, savePlantCase } from "../lib/plantCase";
 import { siteKey, useSite } from "../lib/SiteContext";
@@ -25,7 +24,6 @@ const STEPS = [
 ] as const;
 
 export function PlantConfigPage() {
-  const navigate = useNavigate();
   const { mode, loading, error, data } = useData();
   const { inventory } = useInventory();
   const { site, district, catchment, pool } = useSiteCatchment();
@@ -74,7 +72,9 @@ export function PlantConfigPage() {
   const [feeds, setFeeds] = useState<FeedId[]>([]);
   const [shares, setShares] = useState<number[]>([...DEFAULT_SHARES]);
   const [designNote, setDesignNote] = useState("");
+  const [design, setDesign] = useState<PlantDesign | null>(null);
   const stepPanel = useRef<HTMLElement>(null);
+  const designBlock = useRef<HTMLDivElement>(null);
   const kind = product === "cbg" ? "cbg" : "pellet";
   const SIZES = PLANT_SIZES[kind];
   const [target, setTarget] = useState(DEFAULT_SIZE[kind]);
@@ -130,7 +130,13 @@ export function PlantConfigPage() {
 
   useEffect(() => {
     setStep("feed");
+    setDesign(null);
   }, [key, product]);
+
+  useEffect(() => {
+    if (!design) return;
+    designBlock.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [design]);
 
   const outputShares = useMemo(() => normalise(feeds.map((id, i) => ({ id, share: shares[i] || 0 }))), [feeds, shares]);
   const mix: MixLine[] = useMemo(() => mixFromShares(outputShares, pool, kind, target, inventory), [outputShares, pool, kind, target, inventory]);
@@ -198,11 +204,19 @@ export function PlantConfigPage() {
       poolAvail: Object.fromEntries(pool.map((row) => [row.id, row.availableKtpa])),
       ...designFields(),
     });
-    if (step === "product") {
-      navigate("/economics");
+    const sized = designPlant({
+      product,
+      mix: nextMix,
+      inv: inventory,
+      targetOutputTpd: target,
+      stateCode: district?.stateCode,
+    });
+    if (!sized.feedTpd) {
+      setDesign(null);
+      setDesignNote("The selected feedstock cannot size a plant.");
       return;
     }
-    setStep(step === "feed" ? "plant" : "product");
+    setDesign(sized);
     stepPanel.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
@@ -294,7 +308,10 @@ export function PlantConfigPage() {
                   key={item.id}
                   type="button"
                   aria-pressed={step === item.id}
-                  onClick={() => setStep(item.id)}
+                  onClick={() => {
+                    setDesign(null);
+                    setStep(item.id);
+                  }}
                   className={cn("flex-1 border-b-2 px-2 py-1 text-[11px] font-bold uppercase tracking-[0.04em]", step === item.id ? "border-[#00a78e] text-[#595959]" : "border-transparent text-[#8c8c8c] hover:text-[#595959]")}
                 >
                   {item.label}
@@ -303,7 +320,8 @@ export function PlantConfigPage() {
             </div>
 
             <div className="scroller flex-1 p-4">
-            {step === "feed" ? (
+            {design ? <div ref={designBlock}><PlantDesignResult design={design} /></div> : null}
+            {!design && step === "feed" ? (
               <div className="max-w-[560px] space-y-3">
                 <div className="mb-8 grid grid-cols-[1.6fr_0.8fr_1.1fr_0.9fr] items-end gap-2">
                   <div>
@@ -366,7 +384,7 @@ export function PlantConfigPage() {
               </div>
             ) : null}
 
-            {step === "plant" && product === "pellet" ? (
+            {!design && step === "plant" && product === "pellet" ? (
               <div className="space-y-6">
                 <ConfigRow label="Feed preparation" value={needsShredder ? "Shredder system" : "Belt feeders and conveyors"} options={needsShredder ? ["Shredder system"] : ["Belt feeders and conveyors"]} onChange={() => undefined} extras={[
                   ["Dryer", needsDryer ? "On" : "Off", [needsDryer ? "On" : "Off"], () => undefined],
@@ -385,7 +403,7 @@ export function PlantConfigPage() {
               </div>
             ) : null}
 
-            {step === "plant" && product === "cbg" ? (
+            {!design && step === "plant" && product === "cbg" ? (
               <div className="space-y-6">
                 <ConfigRow label="Pre-treatment" value={pretreat} options={["Shredder + Hammer", "Shredder", "Extruder"]} onChange={setPretreat} extras={[
                   ["Shredder OEM", shredder, ["Primov"], setShredder],
@@ -408,7 +426,7 @@ export function PlantConfigPage() {
               </div>
             ) : null}
 
-            {step === "product" && product === "pellet" ? (
+            {!design && step === "product" && product === "pellet" ? (
               <div className="space-y-6">
                 <ConfigRow label="Pellet sale" value="Ex-Factory" options={["Ex-Factory"]} onChange={() => undefined} extras={[
                   ["Share of output", "100%", ["100%"], () => undefined],
@@ -419,7 +437,7 @@ export function PlantConfigPage() {
               </div>
             ) : null}
 
-            {step === "product" && product === "cbg" ? (
+            {!design && step === "product" && product === "cbg" ? (
               <div className="space-y-6">
                 <div className="grid gap-2 sm:grid-cols-[minmax(0,1.9fr)_minmax(0,3fr)] items-end">
                   <div>
@@ -451,6 +469,69 @@ export function PlantConfigPage() {
           </section>
         </div>
       )}
+    </div>
+  );
+}
+
+function PlantDesignResult({ design }: { design: PlantDesign }) {
+  const digester = design.tanks.find((tank) => tank.name === "Digester" && tank.count > 0);
+  const mill = design.machines.find((machine) => machine.id === "sbf-pellet" && machine.count > 0);
+  const tanks = design.tanks.filter((tank) => tank.count > 0);
+  const mainLabel = design.product === "cbg" ? "Digestor size" : "Pellet mills";
+  const mainValue = design.product === "cbg"
+    ? digester
+      ? `${digester.count} × ${fmt(digester.volumeM3, 0)} m³`
+      : "—"
+    : mill
+      ? `${mill.count} × ${mill.duty}`
+      : "—";
+
+  return (
+    <div className="space-y-5">
+      <div className="deck-label">Plant design</div>
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <DesignStat label="Output" value={`${fmt(design.outputTpd, 1)} ${design.outputUnit}`} />
+        <DesignStat label="Feed intake" value={`${fmt(design.feedTpd, 1)} TPD`} />
+        <DesignStat label={mainLabel} value={mainValue} />
+        <DesignStat label="Connected load" value={`${fmt(design.connectedKw, 0)} kW`} />
+        <DesignStat label="Land" value={`${fmt(design.land.acres, 2)} acres`} />
+        <DesignStat label="Operating days" value={`${design.operatingDays} days`} />
+      </div>
+      <div>
+        <div className="deck-label mb-2">Intake feed</div>
+        <div className="space-y-2">
+          {design.mix.map((line) => (
+            <div key={line.id} className="grid grid-cols-[1.4fr_0.8fr_0.8fr] gap-2">
+              <div className="deck-chip chip-teal">{feedLabel(line.label)}</div>
+              <div className="deck-chip chip-white">{fmt(line.tpd, 1)} TPD</div>
+              <div className="deck-chip chip-white">{withKtpa(line.useKtpa)}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {tanks.length ? (
+        <div>
+          <div className="deck-label mb-2">{design.product === "cbg" ? "Tanks and digestor" : "Storage"}</div>
+          <div className="space-y-2">
+            {tanks.map((tank) => (
+              <div key={tank.name} className="grid grid-cols-[1.4fr_0.7fr_0.9fr] gap-2">
+                <div className="deck-chip chip-navy">{tank.name}</div>
+                <div className="deck-chip chip-white">{tank.count}</div>
+                <div className="deck-chip chip-white">{fmt(tank.volumeM3, 0)} m³</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DesignStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="deck-caption mb-1">{label}</div>
+      <div className="deck-chip chip-lime">{value}</div>
     </div>
   );
 }
