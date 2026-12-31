@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ActionButton, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
 import { FEED_RADII, feedLabel, withKtpa, withTpd } from "../lib/deskFormat";
@@ -24,6 +25,7 @@ const STEPS = [
 ] as const;
 
 export function PlantConfigPage() {
+  const navigate = useNavigate();
   const { mode, loading, error, data } = useData();
   const { inventory } = useInventory();
   const { site, district, catchment, pool } = useSiteCatchment();
@@ -196,7 +198,11 @@ export function PlantConfigPage() {
       poolAvail: Object.fromEntries(pool.map((row) => [row.id, row.availableKtpa])),
       ...designFields(),
     });
-    setStep((current) => (current === "feed" ? "plant" : "product"));
+    if (step === "product") {
+      navigate("/economics");
+      return;
+    }
+    setStep(step === "feed" ? "plant" : "product");
     stepPanel.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
