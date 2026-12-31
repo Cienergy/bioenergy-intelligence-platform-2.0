@@ -17,6 +17,18 @@ export type PlantCase = {
   saleMode?: string;
   digestate?: string;
   packaging?: string;
+  bagging?: string;
+  pretreat?: string;
+  shredder?: string;
+  hammer?: string;
+  extruder?: string;
+  digester?: string;
+  material?: string;
+  tech?: string;
+  temp?: string;
+  upgrade?: string;
+  transport?: string;
+  cascade?: string;
 };
 
 const listeners = new Set<() => void>();

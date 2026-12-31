@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActionButton, FilterBar, FilterField, PageHeading, selectClass } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
 import { FEED_RADII, feedLabel, withKtpa, withTpd } from "../lib/deskFormat";
@@ -6,7 +6,7 @@ import { FEED_BY_ID, priceFor, stateCodeOf, type FeedId } from "../lib/feedCatal
 import { rankCrops, topCropFeeds } from "../lib/cropSuitability";
 import { rankFeeds } from "../lib/feedRank";
 import { harvestWindow } from "../lib/feedSeason";
-import { DEFAULT_DIGESTATE, DEFAULT_SIZE, DIGESTATE_OPTIONS, PACKAGING_OPTIONS, feedCost, mixFromShares, normalise, PLANT_SIZES } from "../lib/economics";
+import { DEFAULT_DIGESTATE, DEFAULT_SHARES, DEFAULT_SIZE, DIGESTATE_OPTIONS, PACKAGING_OPTIONS, feedCost, mixFromShares, normalise, PLANT_SIZES } from "../lib/economics";
 import { SBF_FEED } from "../lib/pelletCosting";
 import { type MixLine, type ProductKind } from "../lib/plantDesign";
 import { useInventory } from "../lib/plantInventory";
@@ -49,7 +49,8 @@ export function PlantConfigPage() {
   };
   const key = siteKey(site);
   const product: ProductKind = mode === "pellet" ? "pellet" : "cbg";
-  const available = pool.filter((row) => row.availableKtpa > 0 && (product === "cbg" ? FEED_BY_ID[row.id].cbg : FEED_BY_ID[row.id].pellet));
+  const available = pool.filter((row) => row.availableKtpa > 0 && (product === "cbg" ? FEED_BY_ID[row.id]?.cbg : FEED_BY_ID[row.id]?.pellet));
+  const availableIds = available.map((row) => row.id).join("|");
   const stateCode = stateCodeOf(district?.state, district?.stateCode);
   const ranked = useMemo(
     () => rankFeeds(available, stateCode, district?.state, product === "pellet" ? "pellet" : "cbg", inventory.pelletPrices),
@@ -69,7 +70,9 @@ export function PlantConfigPage() {
   const shownIds = shownFeeds.map((row) => row.id).join("|");
 
   const [feeds, setFeeds] = useState<FeedId[]>([]);
-  const [shares, setShares] = useState<number[]>([40, 40, 20]);
+  const [shares, setShares] = useState<number[]>([...DEFAULT_SHARES]);
+  const [designNote, setDesignNote] = useState("");
+  const stepPanel = useRef<HTMLElement>(null);
   const kind = product === "cbg" ? "cbg" : "pellet";
   const SIZES = PLANT_SIZES[kind];
   const [target, setTarget] = useState(DEFAULT_SIZE[kind]);
@@ -92,19 +95,36 @@ export function PlantConfigPage() {
 
   useEffect(() => {
     const saved = loadPlantCase();
-    if (saved?.siteKey === key && saved.product === product && saved.shares?.length) {
-      setFeeds(saved.shares.map((row) => row.id));
-      setShares([0, 1, 2].map((i) => Math.round(saved.shares![i]?.share ?? 0)));
+    const usable = new Set((availableIds ? availableIds.split("|") : []) as FeedId[]);
+    const savedShares = (saved?.shares || []).filter((row) => usable.has(row.id) && row.share > 0);
+    if (saved?.siteKey === key && saved.product === product && savedShares.length) {
+      setFeeds(savedShares.map((row) => row.id));
+      setShares([0, 1, 2].map((i) => Math.round(savedShares[i]?.share ?? 0)));
       const savedSize = saved.targetOutputTpd || DEFAULT_SIZE[kind];
       setTarget(PLANT_SIZES[kind].includes(savedSize) ? savedSize : DEFAULT_SIZE[kind]);
       setSaleMode(saved.saleMode || "Pipeline Injection");
       setDigestate(saved.digestate || DEFAULT_DIGESTATE);
       setPackaging(saved.packaging || "Bags");
+      setBagging(saved.bagging || "In-House");
+      setPretreat(saved.pretreat || "Shredder + Hammer");
+      setShredder(saved.shredder || "Primov");
+      setHammer(saved.hammer || "Hi-Tech");
+      setExtruder(saved.extruder || "Steer");
+      setDigester(saved.digester || "Digestor + Hydrolyser Tank");
+      setMaterial(saved.material || "RCC");
+      setTech(saved.tech || "Mesophilic");
+      setTemp(saved.temp || "40° C");
+      setUpgrade(saved.upgrade || "Membrane Technology");
+      setTransport(saved.transport || "Cascades");
+      setCascade(saved.cascade || "Type II");
+      setDesignNote("");
       return;
     }
-    setFeeds(shownFeeds.map((row) => row.id));
+    setFeeds((shownIds ? shownIds.split("|") : []) as FeedId[]);
+    setShares([...DEFAULT_SHARES]);
     setTarget((t) => (PLANT_SIZES[kind].includes(t) ? t : DEFAULT_SIZE[kind]));
-  }, [key, product, shownIds]);
+    setDesignNote("");
+  }, [key, product, shownIds, availableIds, kind]);
 
   useEffect(() => {
     setStep("feed");
@@ -112,6 +132,24 @@ export function PlantConfigPage() {
 
   const outputShares = useMemo(() => normalise(feeds.map((id, i) => ({ id, share: shares[i] || 0 }))), [feeds, shares]);
   const mix: MixLine[] = useMemo(() => mixFromShares(outputShares, pool, kind, target, inventory), [outputShares, pool, kind, target, inventory]);
+
+  const designFields = () => ({
+    saleMode,
+    digestate,
+    packaging,
+    bagging,
+    pretreat,
+    shredder,
+    hammer,
+    extruder,
+    digester,
+    material,
+    tech,
+    temp,
+    upgrade,
+    transport,
+    cascade,
+  });
 
   const persist = (patch: { saleMode?: string; digestate?: string; packaging?: string } = {}) => {
     if (!site || !mix.length) return;
@@ -122,19 +160,44 @@ export function PlantConfigPage() {
       product,
       mix,
       shares: outputShares,
-      saleMode,
-      digestate,
-      packaging,
       targetOutputTpd: target,
       poolAvail: Object.fromEntries(pool.map((row) => [row.id, row.availableKtpa])),
+      ...designFields(),
       ...patch,
     });
   };
 
   const createDesign = () => {
-    if (!site || !mix.length) return;
-    persist();
-    setStep((current) => (current === "feed" ? "plant" : current));
+    if (!site) return;
+    let nextShares = outputShares;
+    let nextMix = mixFromShares(nextShares, pool, kind, target, inventory);
+    if (!nextMix.length && shownFeeds.length) {
+      const fallbackIds = shownFeeds.map((row) => row.id);
+      nextShares = normalise(fallbackIds.map((id, index) => ({ id, share: DEFAULT_SHARES[index] ?? 0 })));
+      nextMix = mixFromShares(nextShares, pool, kind, target, inventory);
+      if (nextMix.length) {
+        setFeeds(fallbackIds);
+        setShares([...DEFAULT_SHARES]);
+      }
+    }
+    if (!nextMix.length) {
+      setDesignNote("No usable feedstock is available inside this radius.");
+      return;
+    }
+    setDesignNote("");
+    savePlantCase({
+      state: site.state,
+      district: site.district,
+      siteKey: key,
+      product,
+      mix: nextMix,
+      shares: nextShares,
+      targetOutputTpd: target,
+      poolAvail: Object.fromEntries(pool.map((row) => [row.id, row.availableKtpa])),
+      ...designFields(),
+    });
+    setStep((current) => (current === "feed" ? "plant" : "product"));
+    stepPanel.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
   if (loading && !data) return <div className="py-16 text-center text-sm text-muted">Loading…</div>;
@@ -175,10 +238,11 @@ export function PlantConfigPage() {
             {FEED_RADII.map((km) => <option key={km} value={km}>{km} Km</option>)}
           </select>
         </FilterField>
-        <ActionButton onClick={createDesign} disabled={!site || !chosenDistrict || !feeds.length}>
+        <ActionButton onClick={createDesign} disabled={!site || !chosenDistrict || (!feeds.length && !shownFeeds.length)}>
           Create Design
         </ActionButton>
       </FilterBar>
+      {designNote ? <div className="mb-2 text-[13px] text-[#c00000]">{designNote}</div> : null}
 
       {!site || !catchment || !chosenDistrict ? (
         <div className="desk-empty">Select a tehsil to configure feed, plant, and product.</div>
@@ -217,7 +281,7 @@ export function PlantConfigPage() {
             </div>
           </section>
 
-          <section className="fit-col min-h-0 rounded-lg border border-[#e1ebe8] bg-white">
+          <section ref={stepPanel} className="fit-col min-h-0 rounded-lg border border-[#e1ebe8] bg-white">
             <div className="flex shrink-0 flex-wrap rounded-t-lg bg-[#eef3f1]">
               {STEPS.map((item) => (
                 <button
