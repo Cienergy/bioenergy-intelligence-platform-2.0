@@ -262,14 +262,15 @@ export function designCbgCase(opts: {
     });
 
   let ch4 = 0.55;
+  let applied = 1;
   for (let pass = 0; pass < 6; pass++) {
     const y = yieldsAt(ch4);
     const feedT = massTotal() * 1000;
     const cbgT = mass.reduce((s, l, i) => s + l.useKtpa * 1000 * y[i], 0);
-    const fullTpd = cbgT / days;
-    if (opts.targetOutputTpd && opts.targetOutputTpd > 0 && fullTpd > opts.targetOutputTpd && fullTpd > 0) {
-      const scale = opts.targetOutputTpd / fullTpd;
-      mass = mass.map((line) => ({ ...line, useKtpa: line.useKtpa * scale }));
+    const fullTpd = cbgT / days / applied;
+    if (opts.targetOutputTpd && opts.targetOutputTpd > 0 && fullTpd > 0) {
+      applied = Math.min(1, opts.targetOutputTpd / fullTpd);
+      mass = mass.map((line, i) => ({ ...line, useKtpa: usable[i].useKtpa * applied }));
     }
     const cbgByLine = mass.map((line, i) => line.useKtpa * 1000 * y[i]);
     const cbgSum = cbgByLine.reduce((s, v) => s + v, 0) || 1;

@@ -12,7 +12,7 @@ import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { mutedStyle } from "../lib/basemaps";
 import { fitCatchment, insetPadding, type MapInset } from "../lib/mapCamera";
-import { SCAN_FIT_COLORS, type TalukaSuggestion } from "../lib/scanLocations";
+import { type TalukaSuggestion } from "../lib/scanLocations";
 import { DESKTOP_QUERY, matchesMedia } from "../lib/useMediaQuery";
 import { MapFallback, canUseWebGL } from "./MapFallback";
 
@@ -30,6 +30,7 @@ type Props = {
 };
 
 const PIN_LAYER = "scan-pins-circle";
+const SCAN_FIT_COLORS = { high: "#8dd255", med: "#ffc000", low: "#f4b6c2" };
 
 function circlePolygon(lat: number, lon: number, radiusKm: number, points = 64) {
   const coords: [number, number][] = [];
@@ -199,18 +200,18 @@ export function ScanMap({
           source: "scan-pins",
           layout: { "circle-sort-key": ["get", "score"] },
           paint: {
-            "circle-radius": ["case", [">=", ["get", "score"], 70], 6, 4.5],
+            "circle-radius": ["case", [">=", ["get", "score"], 75], 6, 4.5],
             "circle-color": [
               "case",
-              [">=", ["get", "score"], 70],
+              [">=", ["get", "score"], 75],
               SCAN_FIT_COLORS.high,
-              [">=", ["get", "score"], 45],
+              [">=", ["get", "score"], 50],
               SCAN_FIT_COLORS.med,
               SCAN_FIT_COLORS.low,
             ],
             "circle-stroke-width": 1,
-            "circle-stroke-color": "#ffffff",
-            "circle-opacity": 0.9,
+            "circle-stroke-color": "#404040",
+            "circle-opacity": 1,
           },
         });
       }
@@ -227,7 +228,7 @@ export function ScanMap({
               id: "scan-radius-fill",
               type: "fill",
               source: "scan-radius",
-              paint: { "fill-color": "#3d7a55", "fill-opacity": 0.08 },
+              paint: { "fill-color": "#c7e8db", "fill-opacity": 0.52 },
             },
             PIN_LAYER
           );
@@ -236,7 +237,7 @@ export function ScanMap({
               id: "scan-radius-line",
               type: "line",
               source: "scan-radius",
-              paint: { "line-color": "#2f5d42", "line-width": 1.6, "line-dasharray": [3, 2] },
+              paint: { "line-color": "#3fa119", "line-width": 2 },
             },
             PIN_LAYER
           );
@@ -304,11 +305,11 @@ export function ScanMap({
       const ids = [selectedId, highlightId].filter(Boolean) as string[];
       const on: unknown = ids.length ? ["in", ["get", "id"], ["literal", ids]] : false;
       map.setPaintProperty(PIN_LAYER, "circle-stroke-width", ["case", on, 3, 1] as never);
-      map.setPaintProperty(PIN_LAYER, "circle-stroke-color", ["case", on, "#14241a", "#ffffff"] as never);
+      map.setPaintProperty(PIN_LAYER, "circle-stroke-color", ["case", on, "#004870", "#404040"] as never);
       map.setPaintProperty(
         PIN_LAYER,
         "circle-radius",
-        ["case", on, 8.5, [">=", ["get", "score"], 70], 6, 4.5] as never
+        ["case", on, 8.5, [">=", ["get", "score"], 75], 6, 4.5] as never
       );
       labelRef.current?.remove();
       labelRef.current = null;

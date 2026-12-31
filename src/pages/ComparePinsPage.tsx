@@ -1,35 +1,71 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { MapPinned, X } from "lucide-react";
-import { Eyebrow, KpiStrip, MapStage, glass } from "../components/MapStage";
+import { X } from "lucide-react";
 import { PointsMap, type MapPoint, type MapRing } from "../components/PointsMap";
-import { Button } from "../components/ui";
+import { actionClass, PageHeading } from "../components/SiteFilters";
 import { useData } from "../lib/DataContext";
 import { buildLocationCatchment, type LocationCatchment } from "../lib/locationCatchment";
+import { DEFAULT_SCAN_FILTERS, suggestTalukaLocations } from "../lib/scanLocations";
 import { catchmentBounds } from "../lib/mapCamera";
-import { MAX_PINS, locationHref, siteId, useSite, type SelectedSite } from "../lib/SiteContext";
-import { findDistrictInState } from "../lib/types";
-import { DESKTOP_QUERY, useMediaQuery } from "../lib/useMediaQuery";
+import { locationHref, siteId, useSite, type SelectedSite } from "../lib/SiteContext";
+import { findDistrictInState, matchesState, type Dataset } from "../lib/types";
+import { priceFor, stateCodeOf } from "../lib/feedCatalog";
+import { rankCrops } from "../lib/cropSuitability";
+import { catchmentFeedPool } from "../lib/districtFeed";
+import { useInventory } from "../lib/plantInventory";
+import { feedLabel, tpdToKtpa, withKtpa } from "../lib/deskFormat";
 import { cn, fmt } from "../lib/utils";
 
-const PIN_COLORS = ["#2f6b4f", "#b5722e", "#3b6ea5"];
+const PIN_COLORS = ["#004870", "#008673", "#3fa119"];
 const LETTERS = ["A", "B", "C"];
 
-type Row = { pin: SelectedSite; catchment: LocationCatchment | null; id: string; color: string; letter: string };
+type Row = { delivered: number; score: number | null; pin: SelectedSite; catchment: LocationCatchment | null; topCrops: string; id: string; color: string; letter: string };
 
 type Metric = {
   label: string;
   hint?: string;
-  value: (c: LocationCatchment) => number | null;
-  show: (v: number, c: LocationCatchment) => ReactNode;
+  value: (c: LocationCatchment, r: Row) => number | null;
+  show: (v: number, c: LocationCatchment, r: Row) => ReactNode;
   better: "high" | "low" | null;
 };
 
+/** The Location Scoring score for the tehsil nearest this pin, at the pin's own radius. */
+function rankingScore(
+  data: Dataset,
+  pin: SelectedSite,
+  minBiomassKtpa: number,
+  mode: "cbg" | "pellet"
+) {
+  const rows = suggestTalukaLocations(
+    data.talukas || [],
+    data.districts,
+    data.plants,
+    data.pelletUnits || [],
+    data.closedPlants || [],
+    { ...DEFAULT_SCAN_FILTERS, state: pin.state, district: "", radiusKm: pin.radiusKm, mode, minBiomassKtpa, minScore: 0 },
+  );
+  if (minBiomassKtpa > 0 && pin.taluka && !rows.some((row) => (row.taluka.taluka || "").toLowerCase() === pin.taluka!.toLowerCase())) {
+    return rankingScore(data, pin, 0, mode);
+  }
+  const named = pin.taluka
+    ? rows.find((row) => matchesState(row.taluka.state, pin.state) && (row.taluka.taluka || "").toLowerCase() === pin.taluka!.toLowerCase() && (row.taluka.district || "").toLowerCase() === pin.district.toLowerCase())
+    : undefined;
+  if (named) return named.score;
+  let best: (typeof rows)[number] | null = null;
+  let bestKm = Infinity;
+  for (const row of rows) {
+    if (row.taluka.lat == null || row.taluka.lon == null) continue;
+    const km = (row.taluka.lat - pin.lat) ** 2 + (row.taluka.lon - pin.lon) ** 2;
+    if (km < bestKm) { bestKm = km; best = row; }
+  }
+  return best?.score ?? null;
+}
+
 export function ComparePinsPage() {
   const { data, params, mode, loading, error } = useData();
+  const { inventory } = useInventory();
   const { site, pins, activateSite, unpinSite } = useSite();
   const [hoverId, setHoverId] = useState<string | null>(null);
-  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const isPellet = mode === "pellet";
 
   const rows = useMemo<Row[]>(() => {
@@ -52,41 +88,57 @@ export function ComparePinsPage() {
             mode,
           })
         : null;
-      return { pin, catchment, id: siteId(pin), color: PIN_COLORS[i % 3], letter: LETTERS[i % 3] };
+      const pool = catchment ? catchmentFeedPool(catchment, inventory) : [];
+      const ranked = rankCrops(pool, {
+        stateCode: stateCodeOf(district?.state, district?.stateCode),
+        state: pin.state,
+        mode,
+        pelletPrices: inventory.pelletPrices,
+        suitability: district?.energyCropSuitability,
+      });
+      const top = ranked.slice(0, 3);
+      const delivered = district ? priceFor(stateCodeOf(district.state, district.stateCode), "paddy", {}) : 0;
+      const score = rankingScore(data, pin, params.netBiomassSurplusKtpa, mode);
+      return {
+        delivered,
+        score,
+        pin,
+        catchment,
+        topCrops: top.map((row) => feedLabel(row.label)).join(", "),
+        id: siteId(pin),
+        color: PIN_COLORS[i % 3],
+        letter: LETTERS[i % 3],
+      };
     });
-  }, [data, pins, params, mode]);
+  }, [data, pins, params, mode, inventory]);
 
   const metrics = useMemo<Metric[]>(
     () => [
+      { label: "Feed Radius", value: (_c, r) => r.pin.radiusKm, show: (v) => `${fmt(v, 0)} Km`, better: null },
       {
-        label: "Surplus in radius",
+        label: "Feedstock Availability",
         value: (c) => c.totalSurplusKtpa,
-        show: (v) => `${fmt(v, 0)} KTPA`,
+        show: (v) => withKtpa(v),
         better: "high",
       },
       {
-        label: "Top crop",
-        value: (c) => c.topCrop?.ktpa ?? null,
-        show: (_v, c) => c.topCrop?.label || "—",
+        label: "Top 3 Crops",
+        value: (_c, r) => (r.topCrops ? 1 : null),
+        show: (_v, _c, r) => r.topCrops,
         better: null,
       },
-      {
-        label: "Crop production",
-        value: (c) => c.cropProductionKtpa,
-        show: (v) => `${fmt(v, 0)} KTPA`,
-        better: "high",
-      },
+      { label: "Delivered Feedstock Cost", value: (_c, r) => r.delivered || null, show: (v) => `${fmt(v, 0)} INR/ MT`, better: "low" },
       isPellet
         ? {
             label: "Industrial biomass",
             value: (c) => c.industrialKtpa,
-            show: (v) => `${fmt(v, 0)} KTPA`,
+            show: (v) => withKtpa(v),
             better: "high",
           }
         : {
-            label: "Gas demand",
+            label: "CGD / GA Demand",
             value: (c) => c.demandTpd,
-            show: (v) => `${fmt(v, 1)} TPD`,
+            show: (v) => withKtpa(tpdToKtpa(v)),
             better: "high",
           },
       {
@@ -99,33 +151,43 @@ export function ComparePinsPage() {
         ? []
         : [
             {
-              label: "Nearest pipeline",
+              label: "Pipeline Distance",
               value: (c: LocationCatchment) => c.pipelineKm,
-              show: (v: number) => `${fmt(v, 0)} km`,
+              show: (v: number) => `${fmt(v, 0)} Km`,
               better: "low" as const,
             },
           ]),
       {
-        label: "Talukas in radius",
+        label: "Tehsils in Radius",
         value: (c) => c.talukas.length,
         show: (v) => fmt(v, 0),
         better: null,
       },
       {
-        label: "Checks passed",
-        value: (c) => c.checks.filter((k) => k.pass).length,
-        show: (v, c) => `${v} of ${c.checks.length}`,
+        label: "Overall Feasibility Score",
+        value: (_c, r) => r.score,
+        show: (v) => `${fmt(v, 0)}/100`,
         better: "high",
       },
     ],
     [isPellet]
   );
 
+  const ranked = rows.filter((r) => r.score != null);
+  const top = ranked.length ? Math.max(...ranked.map((r) => r.score as number)) : null;
+  const winners = top == null ? [] : ranked.filter((r) => r.score === top);
+  const verdict =
+    rows.length < 2 || top == null
+      ? ""
+      : winners.length === ranked.length
+        ? `All sites score ${top}/100`
+        : `${winners.map((r) => r.pin.label).join(" and ")} ${winners.length > 1 ? "score" : "scores"} higher at ${top}/100`;
+
   const leaders = useMemo(() => {
     const out = new Map<string, string[]>();
     for (const m of metrics) {
       if (!m.better || rows.length < 2) continue;
-      const vals = rows.map((r) => (r.catchment ? m.value(r.catchment) : null));
+      const vals = rows.map((r) => (r.catchment || m.label === "Overall Feasibility Score" ? m.value(r.catchment as LocationCatchment, r) : null));
       const nums = vals.filter((v): v is number => v != null && Number.isFinite(v));
       if (nums.length < 2) continue;
       const best = m.better === "high" ? Math.max(...nums) : Math.min(...nums);
@@ -138,8 +200,6 @@ export function ComparePinsPage() {
     return out;
   }, [metrics, rows]);
 
-  const wins = (id: string) => [...leaders.values()].filter((ids) => ids.includes(id)).length;
-
   if (loading) return <div className="py-16 text-center text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-pass">{error || "No data"}</div>;
 
@@ -148,7 +208,7 @@ export function ComparePinsPage() {
     lat: r.pin.lat,
     lon: r.pin.lon,
     color: r.color,
-    label: `${r.letter}: ${r.pin.label}`,
+    label: `${r.letter}: ${r.pin.label}${r.score == null ? "" : ` · ${r.score}/100`}`,
     badge: r.letter,
   }));
   const rings: MapRing[] = rows.map((r) => ({
@@ -160,206 +220,100 @@ export function ComparePinsPage() {
   }));
   const focus = rows.flatMap((r) => catchmentBounds(r.pin.lat, r.pin.lon, r.pin.radiusKm));
   const focusKey = rows.map((r) => `${r.id}:${r.pin.radiusKm}`).join("|");
-  const boardWidth = rows.length >= 3 ? 600 : 500;
-  const mapInset = isDesktop ? { top: 56, right: rows.length ? boardWidth + 12 : 0 } : { top: 56 };
 
-  const leaderOf = (label: string) => {
-    const ids = leaders.get(label);
-    if (!ids) return null;
-    return rows.filter((r) => ids.includes(r.id));
-  };
-  const kpis = [
-    { label: "Pinned", value: `${rows.length} of ${MAX_PINS}` },
-    ...(["Surplus in radius", isPellet ? "Industrial biomass" : "Gas demand", isPellet ? "Pellet competition" : "CBG competition"]
-      .map((label) => {
-        const lead = leaderOf(label);
-        if (!lead?.length) return null;
-        const title =
-          label === "Surplus in radius" ? "Most surplus" : label.endsWith("competition") ? "Least competition" : `Most ${label.toLowerCase()}`;
-        return { label: title, value: lead.map((r) => r.pin.label).join(", ") };
-      })
-      .filter(Boolean) as { label: string; value: string }[]),
-  ];
-
-  const board = rows.length ? (
-    <div
-      className={cn(
-        "flex flex-col overflow-hidden rounded-2xl",
-        glass,
-        isDesktop && "absolute bottom-3 right-3 top-[68px] z-20"
-      )}
-      style={isDesktop ? { width: boardWidth } : undefined}
-    >
-      <div className="flex shrink-0 items-center justify-between border-b border-line/70 px-4 py-3">
-        <Eyebrow>Side by side</Eyebrow>
-        <span className="text-[11px] text-muted">Each on its own saved radius</span>
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full table-fixed border-collapse text-[12.5px]">
-          <colgroup>
-            <col className="w-[92px] sm:w-[132px]" />
-            {rows.map((r) => (
-              <col key={r.id} />
-            ))}
-          </colgroup>
-          <thead className="sticky top-0 z-10 bg-card">
-            <tr className="border-b border-line/70 align-top">
-              <th scope="col" className="px-3 py-3 text-left">
-                <span className="sr-only">Metric</span>
-              </th>
-              {rows.map((r) => (
-                <th
-                  key={r.id}
-                  scope="col"
-                  onMouseEnter={() => setHoverId(r.id)}
-                  onMouseLeave={() => setHoverId(null)}
-                  className={cn("px-3 py-3 text-left font-normal transition", hoverId === r.id && "bg-mist/70")}
-                >
-                  <div className="flex items-start justify-between gap-1">
-                    <span
-                      className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white"
-                      style={{ background: r.color }}
-                      aria-hidden
-                    >
-                      {r.letter}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`Unpin ${r.pin.label}`}
-                      onClick={() => unpinSite(r.id)}
-                      className="grid h-6 w-6 place-items-center rounded-md text-muted hover:bg-white hover:text-navy"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <div className="mt-1.5 truncate text-sm font-semibold text-navy">{r.pin.label}</div>
-                  <div className="truncate text-[11px] text-muted">
-                    {r.pin.district}, {r.pin.state} · {r.pin.radiusKm} km
-                  </div>
-                  {r.catchment && rows.length > 1 ? (
-                    <div className="mt-1 text-[11px] font-semibold text-leaf">
-                      Leads on {wins(r.id)} of {leaders.size}
-                    </div>
-                  ) : null}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {metrics.map((m) => {
-              const lead = leaders.get(m.label) || [];
-              return (
-                <tr key={m.label} className="border-b border-dashed border-line/70 last:border-b-0">
-                  <th scope="row" className="py-2 pl-3 pr-1 text-left font-normal text-muted sm:px-3">
-                    {m.label}
-                    {m.better ? (
-                      <span className="block text-[10px] text-muted/80">
-                        {m.better === "high" ? "Higher is better" : "Lower is better"}
-                      </span>
-                    ) : null}
-                  </th>
+  return (
+    <div className="fit-page">
+      <PageHeading title="Compare Sites" />
+      {!rows.length ? (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Link to="/feedstock" className={cn(actionClass, "lg:ml-0")}>Feedstock & Location Intelligence</Link>
+          <Link to="/scoring" className={cn(actionClass, "lg:ml-0")}>Location Scoring</Link>
+        </div>
+      ) : (
+        <div className="fit-body grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <div className="desk-panel fit-col overflow-hidden rounded-lg">
+            <div className="deck-bar bg-[#6f8480]">Map View</div>
+            <div className="fit-map relative h-[320px]">
+              <div className="absolute inset-0">
+                <PointsMap
+                  points={points}
+                  rings={rings}
+                  highlightId={hoverId}
+                  onHover={setHoverId}
+                  focus={focus.length ? focus : undefined}
+                  focusKey={focusKey}
+                  maxZoom={10}
+                />
+              </div>
+            </div>
+          </div>
+          <div className="fit-col">
+            {verdict ? <p className="mb-1 shrink-0 text-sm font-bold text-[#06466c]">{verdict}</p> : null}
+            <div className="scroller scroller-fixed">
+            <table className="w-full table-fixed border-separate border-spacing-0 text-xs">
+              <colgroup>
+                <col className="w-[96px] sm:w-[150px]" />
+                {rows.map((r) => <col key={r.id} />)}
+              </colgroup>
+              <thead className="sticky top-0 z-10 bg-[#00bca1] text-white">
+                <tr className="align-top">
+                  <th scope="col" className="border-r border-white"><span className="sr-only">Metric</span></th>
+                  {rows.map((r) => (
+                    <th key={r.id} scope="col" onMouseEnter={() => setHoverId(r.id)} onMouseLeave={() => setHoverId(null)} className="border-r border-white px-2 py-1.5 text-left font-normal">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white text-[11px] font-bold" style={{ background: r.color }} aria-hidden>{r.letter}</span>
+                        <button type="button" aria-label={`Unpin ${r.pin.label}`} onClick={() => unpinSite(r.id)} className="grid h-6 w-6 place-items-center rounded hover:bg-white/20">
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <div className="mt-1 truncate text-sm font-bold">{r.pin.label}</div>
+                      <div className="truncate text-[11px]">{r.pin.district}, {r.pin.state}</div>
+                      {r.score == null ? null : <div className="mt-0.5 text-sm font-bold">{r.score}/100</div>}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {metrics.map((m, index) => {
+                  const lead = leaders.get(m.label) || [];
+                  return (
+                    <tr key={m.label} className={index % 2 ? "bg-[#f4f7f6]" : "bg-white"}>
+                      <th scope="row" className="border-b border-[#e4eeeb] px-2 py-1.5 text-left font-normal">{m.label}</th>
+                      {rows.map((r) => {
+                        const v = r.catchment ? m.value(r.catchment, r) : m.label === "Overall Feasibility Score" ? r.score : null;
+                        return (
+                          <td key={r.id} className={cn("border-b border-[#e4eeeb] px-2 py-1.5 text-[#06466c]", hoverId === r.id && "bg-[#f0f6f3]")}>
+                            <span className={cn("inline-block rounded-lg", lead.includes(r.id) && "-mx-1.5 bg-invest-bg px-1.5 font-bold text-invest")}>
+                              {v != null && Number.isFinite(v) && (r.catchment || m.label === "Overall Feasibility Score") ? m.show(v, r.catchment!, r) : "—"}
+                            </span>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot className="sticky bottom-0 bg-white">
+                <tr>
+                  <td />
                   {rows.map((r) => {
-                    const v = r.catchment ? m.value(r.catchment) : null;
-                    const best = lead.includes(r.id);
+                    const active = Boolean(site && siteId(site) === r.id);
                     return (
-                      <td
-                        key={r.id}
-                        className={cn("px-2 py-2 tabular text-navy transition sm:px-3", hoverId === r.id && "bg-mist/70")}
-                      >
-                        <span
-                          className={cn(
-                            "inline-block rounded-md",
-                            best && "-mx-1.5 bg-invest-bg px-1.5 font-semibold text-invest"
-                          )}
-                        >
-                          {r.catchment && v != null && Number.isFinite(v) ? m.show(v, r.catchment) : "—"}
-                        </span>
+                      <td key={r.id} className="px-1.5 py-2 text-center align-top">
+                        <button type="button" aria-pressed={active} onClick={() => activateSite(r.id)} className={cn("h-8 w-full rounded-md text-xs font-bold text-white", active ? "bg-[#004870]" : "bg-[#00a78e]")}>
+                          {active ? "Active" : "Select"}
+                        </button>
+                        <Link to={locationHref(r.pin)} className="mt-1.5 block text-[11px] font-bold text-[#008673] hover:underline">Feedstock & Location Intelligence</Link>
                       </td>
                     );
                   })}
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <div
-        className="grid shrink-0 gap-2 border-t border-line/70 px-3 py-3"
-        style={{ gridTemplateColumns: `${isDesktop ? 120 : 80}px repeat(${rows.length}, 1fr)` }}
-      >
-        <span className="self-center text-[11px] text-muted">
-          {pins.length < MAX_PINS ? (
-            <Link to="/feedstock" className="font-semibold text-leaf hover:underline">
-              Pin another
-            </Link>
-          ) : (
-            "Three is the limit"
-          )}
-        </span>
-        {rows.map((r) => {
-          const active = site && siteId(site) === r.id;
-          return (
-            <div key={r.id} className="flex flex-col gap-1.5">
-              <Button
-                variant={active ? "secondary" : "primary"}
-                className={cn("w-full rounded-full px-2 text-xs", !active && "bg-navy hover:bg-navy-2")}
-                aria-pressed={Boolean(active)}
-                onClick={() => activateSite(r.id)}
-              >
-                {active ? "In use" : "Use this"}
-              </Button>
-              <Link to={locationHref(r.pin)} className="text-center text-[11px] font-semibold text-leaf hover:underline">
-                Open feedstock
-              </Link>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  ) : null;
-
-  return (
-    <div className="space-y-4">
-      <MapStage>
-        <div className="absolute inset-0">
-          <PointsMap
-            points={points}
-            rings={rings}
-            highlightId={hoverId}
-            onHover={setHoverId}
-            focus={focus.length ? focus : undefined}
-            focusKey={focusKey}
-            maxZoom={10}
-            inset={mapInset}
-          />
-        </div>
-        <KpiStrip items={kpis} />
-        {isDesktop ? board : null}
-        {!rows.length ? (
-          <div className="absolute inset-0 z-20 grid place-items-center p-4">
-            <div className={cn("max-w-sm rounded-2xl p-5 text-center", glass)}>
-              <MapPinned className="mx-auto h-6 w-6 text-leaf" />
-              <h1 className="mt-2 font-display text-xl font-semibold text-navy">Nothing pinned yet</h1>
-              <p className="mt-1 text-sm text-muted">
-                Pin up to three locations from feedstock assessment or location scoring to compare them here.
-              </p>
-              <div className="mt-4 flex justify-center gap-2">
-                <Link to="/feedstock">
-                  <Button variant="primary" className="rounded-full bg-navy hover:bg-navy-2">
-                    Open feedstock
-                  </Button>
-                </Link>
-                <Link to="/scoring">
-                  <Button variant="secondary" className="rounded-full">
-                    Scoring
-                  </Button>
-                </Link>
-              </div>
+              </tfoot>
+            </table>
             </div>
           </div>
-        ) : null}
-      </MapStage>
-      {!isDesktop ? board : null}
+        </div>
+      )}
     </div>
   );
 }

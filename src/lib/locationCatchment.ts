@@ -14,6 +14,9 @@ import type {
   Taluka,
 } from "./types";
 import { normalizeStateName } from "./types";
+import { isOperational } from "./deskFormat";
+import { placePlant } from "./plantPlacement";
+import { nearestPipelineKm } from "./pipelineDistance";
 import { fmt, haversineKm } from "./utils";
 
 export type CropLine = {
@@ -31,7 +34,7 @@ export type LocationCheck = {
   cutoff: string;
 };
 
-export type CatchmentPlant = Plant & { viaDistrict: string };
+export type CatchmentPlant = Plant & { viaDistrict: string; distanceKm: number | null; distanceBasis: "plant" | "tehsil" | "district" | null };
 export type CatchmentPellet = PelletUnit & { distanceKm: number };
 export type CatchmentClosed = ClosedPlant & { distanceKm: number };
 export type CatchmentTaluka = Taluka & { distanceKm: number };
@@ -48,6 +51,7 @@ export type LocationCatchment = {
   napierKtpa: number;
   soybeanKtpa: number;
   bagasseKtpa: number;
+  pressMudKtpa: number;
   industrialKtpa: number;
   crops: CropLine[];
   topCrop: CropLine | null;
@@ -60,6 +64,7 @@ export type LocationCatchment = {
   pipelineKm: number | null;
   pipelineOk: boolean;
   demandTpd: number;
+  regionDemandTpd: number;
   checks: LocationCheck[];
   summary: string;
 };
@@ -145,6 +150,8 @@ export function buildLocationCatchment(opts: {
   let napierT = 0;
   let totalT = 0;
   let cropProdT = 0;
+  let mustardT = 0;
+  let tehsilPressMudT = 0;
 
   for (const t of inRadius) {
     riceT += t.riceT || 0;
@@ -158,6 +165,8 @@ export function buildLocationCatchment(opts: {
     napierT += t.napierT || 0;
     totalT += t.totalSurplusT || 0;
     cropProdT += t.cropProductionT || 0;
+    mustardT += t.mustardT || 0;
+    tehsilPressMudT += t.pressMudT || 0;
     if (t.district) hitKeys.add(districtKey(t.state, t.district));
     hitTalukaKeys.add(
       `${normalizeStateName(t.state)}|${(t.district || "").toLowerCase()}|${(t.taluka || "").toLowerCase()}`
@@ -178,10 +187,16 @@ export function buildLocationCatchment(opts: {
   const plantsIn: CatchmentPlant[] = [];
   for (const p of plants) {
     if (!p.district) continue;
-    if (hitKeys.has(districtKey(p.state, p.district))) {
-      plantsIn.push({ ...p, viaDistrict: p.district });
-    }
+    const placed = placePlant(p, center);
+    if (!placed || placed.distanceKm > R) continue;
+    plantsIn.push({
+      ...p,
+      viaDistrict: p.district,
+      distanceKm: placed.distanceKm,
+      distanceBasis: placed.basis,
+    });
   }
+  plantsIn.sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
 
   const pelletsIn: CatchmentPellet[] = pellets
     .filter((p) => p.lat != null && p.lon != null)
@@ -209,12 +224,13 @@ export function buildLocationCatchment(opts: {
     { id: "sugarcane", label: "Sugarcane / cane trash", ktpa: ktpa(caneT), share: 0 },
     { id: "cotton", label: "Cotton stalk", ktpa: ktpa(cottonT), share: 0 },
     { id: "soybean", label: "Soybean residue", ktpa: ktpa(soybeanT), share: 0 },
+    { id: "mustard", label: "Mustard stalk", ktpa: ktpa(mustardT), share: 0 },
   ]
     .map((c) => ({ ...c, share: totalSurplusKtpa > 0 ? c.ktpa / totalSurplusKtpa : 0 }))
     .sort((a, b) => b.ktpa - a.ktpa);
 
   const topCrop = cropLines.find((c) => c.ktpa > 0) || null;
-  const fieldCropKtpa = ktpa(riceT + wheatT + maizeT + cottonT);
+  const fieldCropKtpa = ktpa(riceT + wheatT + maizeT + cottonT + mustardT);
   const caneKtpa = ktpa(caneT);
   const sawdustKtpa = ktpa(sawdustT);
   const mswKtpa = ktpa(mswT);
@@ -224,14 +240,21 @@ export function buildLocationCatchment(opts: {
   const industrialKtpa = sawdustKtpa + mswKtpa + soybeanKtpa + bagasseKtpa;
 
   const isPellet = mode === "pellet";
-  const competitors = isPellet ? pelletsIn.length : plantsIn.length;
+  const competitors = isPellet ? pelletsIn.length : plantsIn.filter((plant) => isOperational(plant.status)).length;
 
-  const pipelineKm = host.pipelineDistanceKm ?? null;
+  const pipelineKm = nearestPipelineKm(center, host.pipelineName, host.pipelineDistanceKm);
   const pipelineOk =
     !!host.flagNearestPipeline ||
     (pipelineKm != null && pipelineKm <= params.pipelineCascadeKm) ||
     /operational|common carrier/i.test(host.pipelineType || "");
   const demandTpd = host.currentDemandTpd ?? 0;
+  const regionDemandTpd = districtsHit.reduce((sum, district) => {
+    if (district.lat == null || district.lon == null) return sum + (district.currentDemandTpd || 0);
+    const inside = haversineKm(center, { lat: district.lat, lon: district.lon }) <= R;
+    return inside || districtKey(district.state, district.district) === districtKey(host.state, host.district)
+      ? sum + (district.currentDemandTpd || 0)
+      : sum;
+  }, 0);
 
   const checks: LocationCheck[] = [
     {
@@ -287,7 +310,7 @@ export function buildLocationCatchment(opts: {
       pass: competitors <= 8,
       value: isPellet
         ? `${pelletsIn.length} units${closedIn.length ? ` · ${closedIn.length} closed` : ""}`
-        : `${plantsIn.length} plants in nearby districts`,
+        : `${plantsIn.filter((plant) => isOperational(plant.status)).length} operational plants in the catchment`,
       cutoff: "≤ 8",
     },
   ];
@@ -311,6 +334,7 @@ export function buildLocationCatchment(opts: {
     napierKtpa,
     soybeanKtpa,
     bagasseKtpa,
+    pressMudKtpa: ktpa(tehsilPressMudT + millIn.reduce((s, m) => s + (m.pressMudT || 0), 0)),
     industrialKtpa,
     crops: cropLines,
     topCrop,
@@ -323,6 +347,7 @@ export function buildLocationCatchment(opts: {
     pipelineKm,
     pipelineOk,
     demandTpd,
+    regionDemandTpd,
     checks,
     summary,
   };

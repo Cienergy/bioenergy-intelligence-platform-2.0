@@ -212,6 +212,13 @@ export async function sessionUser(req) {
   return row;
 }
 
+/** Signed-in desk user who may open the dataset, or null. */
+export async function deskViewer(req) {
+  const user = await sessionUser(req);
+  if (!user || publicUser(user).mustChangePassword) return null;
+  return user;
+}
+
 /** Answers 401 and returns null when the request has no valid session. */
 export async function requireUser(req, res) {
   const user = await sessionUser(req);

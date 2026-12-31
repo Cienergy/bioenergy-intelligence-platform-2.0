@@ -1,0 +1,15 @@
+feed,label,states,harvest_window,basis,status
+paddy,Rice/Paddy Straw,Punjab; Haryana; Uttar Pradesh; Uttarakhand,Oct-Nov,Kharif harvest,Pending verification
+paddy,Rice/Paddy Straw,Other states,Oct-Dec,Kharif harvest,Pending verification
+wheat,Wheat straw,All,Mar-Apr,Rabi harvest,Pending verification
+maize,Maize stover,Punjab; Haryana; Uttar Pradesh; Uttarakhand,Sep-Oct,Kharif harvest,Pending verification
+maize,Maize stover,Other states,Sep-Nov,Kharif harvest,Pending verification
+cane,Cane trash,All,Nov-Mar,Crushing season,Pending verification
+pressmud,Press mud,All,Dec-Apr,Mill crushing season,Pending verification
+bagasse,Bagasse,All,Nov-Apr,Mill crushing season,Pending verification
+mustard,Mustard stalk,All,Feb-Mar,Rabi harvest,Pending verification
+cotton,Cotton stalk,All,Oct-Jan,Picking season,Pending verification
+soybean,Soybean residue,All,Sep-Oct,Kharif harvest,Pending verification
+napier,Napier grass,All,Year round,Established stand,Pending verification
+sawdust,Sawdust,All,Year round,Mill residue,Pending verification
+ofmsw,Organic MSW,All,Year round,Daily collection,Pending verification

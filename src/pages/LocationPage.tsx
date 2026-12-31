@@ -23,6 +23,7 @@ import { bhuvanLulcForState } from "../lib/bhuvanLayers";
 import { EARTH_OBS_SOURCES } from "../lib/earthObs";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
 import { buildGasCatchment } from "../lib/gasCatchment";
+import { districtPipelineKm } from "../lib/pipelineDistance";
 import {
   buildLocationCatchment,
   dominantCrop,
@@ -1245,7 +1246,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
                       )}
                       <td className="px-3 py-2 text-xs">
                         {row.pipelineName || row.pipelineType || "—"}
-                        {row.pipelineDistanceKm != null ? ` · ${fmt(row.pipelineDistanceKm, 0)} km` : ""}
+                        {districtPipelineKm(row) != null ? ` · ${fmt(districtPipelineKm(row), 0)} km` : ""}
                       </td>
                     </tr>
                   ))}

@@ -79,6 +79,7 @@ let datasetPromise: Promise<Dataset> | null = null;
 
 async function fetchDeskData<T>(file: "bootstrap" | "dataset"): Promise<T> {
   const res = await fetch(`/api/data?file=${file}`);
+  if (res.status === 401) throw new Error("Sign in to open the desk.");
   if (!res.ok) throw new Error(`Failed to load ${file} (${res.status})`);
   return (await res.json()) as T;
 }
@@ -182,7 +183,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       } else {
         startDeferred();
       }
-    }, 1200);
+    }, 200);
     return () => {
       window.clearTimeout(timer);
       if (idleId != null) window.cancelIdleCallback?.(idleId);

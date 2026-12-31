@@ -13,6 +13,7 @@ import {
 } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import { districtKey, fmt, scoreMaPlant } from "../lib/feasibility";
+import { districtPipelineKm } from "../lib/pipelineDistance";
 import { matchesState } from "../lib/types";
 import { cn } from "../lib/utils";
 
@@ -280,8 +281,8 @@ export function ComparePage() {
                       <div className="rounded-lg border border-line p-2">
                         <div className="text-muted">Pipeline</div>
                         <div className="tabular font-semibold">
-                          {d.pipelineDistanceKm != null
-                            ? `${fmt(d.pipelineDistanceKm, 0)} km`
+                          {districtPipelineKm(d) != null
+                            ? `${fmt(districtPipelineKm(d), 0)} km`
                             : "—"}
                         </div>
                       </div>

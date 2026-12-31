@@ -1,7 +1,11 @@
 /**
  * Agromonitoring proxy — keeps AGROMONITORING_API_KEY server-side.
  * Without a key (local dev, static hosting) it answers with sample readings.
+ * Live lookups run only for a signed-in viewer. Anyone else gets the sample.
  */
+import { deskViewer } from "../server/session.js";
+import { nodeRequest } from "../server/webHandler.js";
+
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
@@ -164,38 +168,49 @@ async function liveBundle(key, lat, lon) {
   };
 }
 
-async function handler(req, res) {
-  const url = new URL(req.url || "", "http://local");
+async function bundleFor(url, signedIn, caller) {
   const action = url.searchParams.get("action") || "bundle";
   const lat = Number(url.searchParams.get("lat"));
   const lon = Number(url.searchParams.get("lon"));
   if (action !== "bundle") {
-    return json(res, 400, { ok: false, error: `unknown action ${action}` });
+    return { status: 400, body: { ok: false, error: `unknown action ${action}` } };
   }
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || !inIndia(lat, lon)) {
-    return json(res, 400, { ok: false, error: "lat/lon required inside India" });
+    return { status: 400, body: { ok: false, error: "lat/lon required inside India" } };
   }
 
   const key = process.env.AGROMONITORING_API_KEY;
-  if (!key) return json(res, 200, SAMPLE);
+  if (!key || !signedIn) return { status: 200, body: SAMPLE };
 
   const cacheKey = pointKey(lat, lon);
   const cached = bundles.get(cacheKey);
   if (cached && Date.now() - cached.at < CACHE_MS) {
-    return json(res, 200, cached.body);
+    return { status: 200, body: cached.body };
   }
 
-  if (!allow(clientKey(req))) {
-    return json(res, 429, { ok: false, error: "Too many cultivation lookups. Try again in a few minutes." });
+  if (!allow(caller)) {
+    return { status: 429, body: { ok: false, error: "Too many cultivation lookups. Try again in a few minutes." } };
   }
 
   try {
     const body = await liveBundle(key, lat, lon);
     if (body.ok) bundles.set(cacheKey, { at: Date.now(), body });
-    return json(res, 200, body);
+    return { status: 200, body };
   } catch {
-    return json(res, 502, { ok: false, error: "Agromonitoring did not answer. Try again shortly." });
+    return { status: 502, body: { ok: false, error: "Agromonitoring did not answer. Try again shortly." } };
   }
+}
+
+async function handler(req, res) {
+  const url = new URL(req.url || "", "http://local");
+  const result = await bundleFor(url, Boolean(await deskViewer(req)), clientKey(req));
+  return json(res, result.status, result.body);
+}
+
+export async function GET(request) {
+  const forwarded = String(request.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  const result = await bundleFor(new URL(request.url), Boolean(await deskViewer(nodeRequest(request))), forwarded || "local");
+  return Response.json(result.body, { status: result.status, headers: { "Cache-Control": "no-store" } });
 }
 
 export default handler;

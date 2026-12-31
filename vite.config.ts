@@ -7,11 +7,17 @@ import { agroHandler } from "./api/agro.js";
 import { bhuvanHandler } from "./api/bhuvan.js";
 // @ts-expect-error no types for api/*.js
 import { dataHandler } from "./api/data.js";
+// @ts-expect-error no types for api/*.js
+import { authHandler } from "./api/auth.js";
+// @ts-expect-error no types for api/*.js
+import { usersHandler } from "./api/users.js";
 
 const API_ROUTES: [string, (req: unknown, res: unknown) => Promise<void>][] = [
   ["/api/agro", agroHandler],
   ["/api/bhuvan", bhuvanHandler],
   ["/api/data", dataHandler],
+  ["/api/auth", authHandler],
+  ["/api/users", usersHandler],
 ];
 
 const apiMiddleware: Connect.NextHandleFunction = async (req, res, next) => {

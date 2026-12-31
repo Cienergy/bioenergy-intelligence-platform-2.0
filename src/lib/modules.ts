@@ -11,7 +11,7 @@ export type PlatformModule = {
 export const PLATFORM_MODULES: PlatformModule[] = [
   {
     id: "overview",
-    number: "01",
+    number: "00",
     title: "Overview",
     navLabel: "Overview",
     subtitle: "Technology-driven decisions, from feedstock to carbon value",
@@ -20,7 +20,7 @@ export const PLATFORM_MODULES: PlatformModule[] = [
   },
   {
     id: "feedstock",
-    number: "02",
+    number: "01",
     title: "Feedstock & Location Intelligence",
     navLabel: "Feedstock & Location Intelligence",
     subtitle: "Assess Tehsil-level biomass supply, competition and demand",
@@ -29,7 +29,7 @@ export const PLATFORM_MODULES: PlatformModule[] = [
   },
   {
     id: "scoring",
-    number: "03",
+    number: "02",
     title: "Location Scoring",
     navLabel: "Location Scoring",
     subtitle: "Balance feedstock availability, delivered cost, biofuel offtake and infrastructure access",
@@ -38,7 +38,7 @@ export const PLATFORM_MODULES: PlatformModule[] = [
   },
   {
     id: "plant",
-    number: "04",
+    number: "03",
     title: "Plant Configuration",
     navLabel: "Plant Configuration",
     subtitle: "Select process configurations against feedstock and operating conditions",
@@ -47,7 +47,7 @@ export const PLATFORM_MODULES: PlatformModule[] = [
   },
   {
     id: "economics",
-    number: "05",
+    number: "04",
     title: "Project Economics",
     navLabel: "Project economics",
     subtitle: "Scenario-led economics with transparent assumptions and sensitivities",
@@ -56,10 +56,10 @@ export const PLATFORM_MODULES: PlatformModule[] = [
   },
   {
     id: "carbon",
-    number: "06",
+    number: "05",
     title: "Carbon & MRV",
     navLabel: "Carbon & MRV",
-    subtitle: "Baseline emissions, project emissions, and credits for the selected plant",
+    subtitle: "",
     to: "/carbon",
     match: ["/carbon"],
   },
