@@ -134,7 +134,8 @@ function Economics({ product }: { product: EconProduct }) {
   const setInput = (patch: Partial<EconInputs>) => setDraft({ inputs: { ...inputs, ...patch }, costState: district?.state });
   const setA = (k: keyof ReturnAssumptions, v: number) => setDraft({ a: { ...a, [k]: v } });
 
-  const target = saved?.targetOutputTpd || DEFAULT_SIZE[product];
+  const savedTarget = saved?.targetOutputTpd || DEFAULT_SIZE[product];
+  const target = PLANT_SIZES[product].includes(savedTarget) ? savedTarget : DEFAULT_SIZE[product];
   const saleMode = saved?.saleMode || "Pipeline Injection";
   const shares = useMemo<FeedShare[]>(() => {
     if (!district) return [];
@@ -255,7 +256,9 @@ function Economics({ product }: { product: EconProduct }) {
     const [d, p] = choice.split(", ");
     persist({ digestate: d as Digestate, packaging: p });
   };
-  const setSize = (i: number, v: number) => setDraft({ sizes: draft.sizes.map((o, j) => (j === i ? (v * 1000) / days : o)) });
+  const setSize = (i: number, v: number) => setDraft({ sizes: draft.sizes.map((o, j) => (j === i ? (cbg ? v : (v * 1000) / days) : o)) });
+  const sizeShown = (tpd: number) => (cbg ? tpd : round(tpdToKtpa(tpd, days)));
+  const sizeUnit = cbg ? "TPD" : "KTPA";
   const fom = <Field label="FOM" suffix="INR/ Kg" value={inputs.fomPrice} onChange={(v) => setInput({ fomPrice: v })} />;
   const lfom = <Field label="LFOM" suffix="INR/ Kg" value={inputs.lfomPrice} onChange={(v) => setInput({ lfomPrice: v })} />;
   const capexLines = base
@@ -296,7 +299,7 @@ function Economics({ product }: { product: EconProduct }) {
         </FilterField>
         <FilterField label="Plant capacity" className="lg:max-w-[130px]">
           <select className={selectClass} value={String(target)} disabled={!shares.length} onChange={(e) => persist({ target: Number(e.target.value) })}>
-            {sizes.map((s) => <option key={s} value={s}>{withKtpa(tpdToKtpa(s, days))}</option>)}
+            {sizes.map((s) => <option key={s} value={s}>{cbg ? `${s} TPD` : withKtpa(tpdToKtpa(s, days))}</option>)}
           </select>
         </FilterField>
         {panel === "assumptions" ? (
@@ -518,10 +521,10 @@ function Economics({ product }: { product: EconProduct }) {
                   </label>
                 ) : (
                   <div>
-                    <span className="deck-label mb-1 block">Plant size (KTPA)</span>
+                    <span className="deck-label mb-1 block">Plant size ({sizeUnit})</span>
                     <div className="grid grid-cols-2 gap-1.5">
                       {draft.sizes.map((s, i) => (
-                        <span key={i} className={cn(selectClass, "flex items-center bg-none font-bold")}><Num label={`Plant size ${i + 1} (KTPA)`} value={round(tpdToKtpa(s, days))} min={0.1} max={100} onChange={(v) => setSize(i, v)} /></span>
+                        <span key={i} className={cn(selectClass, "flex items-center bg-none font-bold")}><Num label={`Plant size ${i + 1} (${sizeUnit})`} value={sizeShown(s)} min={0.1} max={100} onChange={(v) => setSize(i, v)} /></span>
                       ))}
                     </div>
                   </div>
@@ -575,12 +578,12 @@ function Economics({ product }: { product: EconProduct }) {
                         <td key={i} className="relative border-t border-[#808080] pt-2.5 text-center">
                           <span className="absolute -top-2.5 left-1/2 h-5 border-l border-[#808080]" />
                           <span className="inline-block w-14">
-                            <Num label={`Plant size ${i + 1}${tag}`} value={round(tpdToKtpa(s, days))} min={0.1} max={100} onChange={(v) => setSize(i, v)} />
+                            <Num label={`Plant size ${i + 1}${tag}`} value={sizeShown(s)} min={0.1} max={100} onChange={(v) => setSize(i, v)} />
                           </span>
                         </td>
                       ))}
                     </tr>
-                    <tr><td /><td colSpan={draft.sizes.length} className="pt-1.5 text-center">Plant Size (KTPA)</td></tr>
+                    <tr><td /><td colSpan={draft.sizes.length} className="pt-1.5 text-center">Plant Size ({sizeUnit})</td></tr>
                   </tfoot>
                 </table>
               </div>

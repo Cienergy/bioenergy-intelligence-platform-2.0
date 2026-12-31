@@ -25,12 +25,12 @@ export type SubsidyCase = "none" | "central" | "both";
 
 /** The pellet model's smallest plant is one pair of lines, about 60 TPD. */
 export const PLANT_SIZES: Record<EconProduct, number[]> = {
-  cbg: [5, 10, 12.5, 15, 17.5, 20, 25, 30, 40, 50, 60, 75, 100],
+  cbg: [5, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30],
   pellet: [40, 50, 60, 80, 100, 120, 150, 180, 200, 250],
 };
 export const DEFAULT_SIZE: Record<EconProduct, number> = { cbg: 20, pellet: 60 };
 export const SENSITIVITY_SIZES: Record<EconProduct, number[]> = {
-  cbg: [10, 15, 20, 25, 30, 40, 50],
+  cbg: [8, 12, 18, 20, 25, 28, 30],
   pellet: [40, 60, 80, 100, 150, 200, 250],
 };
 export const DEFAULT_SHARES = [40, 40, 20];

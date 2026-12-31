@@ -95,7 +95,8 @@ export function PlantConfigPage() {
     if (saved?.siteKey === key && saved.product === product && saved.shares?.length) {
       setFeeds(saved.shares.map((row) => row.id));
       setShares([0, 1, 2].map((i) => Math.round(saved.shares![i]?.share ?? 0)));
-      setTarget(saved.targetOutputTpd || DEFAULT_SIZE[kind]);
+      const savedSize = saved.targetOutputTpd || DEFAULT_SIZE[kind];
+      setTarget(PLANT_SIZES[kind].includes(savedSize) ? savedSize : DEFAULT_SIZE[kind]);
       setSaleMode(saved.saleMode || "Pipeline Injection");
       setDigestate(saved.digestate || DEFAULT_DIGESTATE);
       setPackaging(saved.packaging || "Bags");
@@ -241,10 +242,10 @@ export function PlantConfigPage() {
                     <div className="deck-chip chip-navy">{product === "cbg" ? "CBG Plant" : "Pellet Plant"}</div>
                   </div>
                   <label>
-                    <div className="deck-caption mb-1">KTPA</div>
+                    <div className="deck-caption mb-1">{product === "cbg" ? "TPD" : "KTPA"}</div>
                     <select className="deck-chip chip-lime w-full pl-4" value={String(target)} onChange={(e) => setTarget(Number(e.target.value))}>
                       {SIZES.map((size) => (
-                        <option key={size} value={size}>{ktpa(tpdToKtpa(size, days))}</option>
+                        <option key={size} value={size}>{product === "cbg" ? size : ktpa(tpdToKtpa(size, days))}</option>
                       ))}
                     </select>
                   </label>

@@ -8,7 +8,7 @@ import { useInventory } from "../lib/plantInventory";
 import { usePlantCase } from "../lib/plantCase";
 import { siteKey } from "../lib/SiteContext";
 import { useSiteCatchment } from "../lib/useSiteCatchment";
-import { CBG_DAYS, ktpa, PELLET_DAYS, tpdToKtpa, withKtpa } from "../lib/deskFormat";
+import { ktpa, PELLET_DAYS, tpdToKtpa, withKtpa } from "../lib/deskFormat";
 import { fmt } from "../lib/utils";
 
 export function CarbonMrvPage() {
@@ -49,7 +49,7 @@ export function CarbonMrvPage() {
           <div className={readonlyClass}>{site?.taluka || site?.label || "—"}</div>
         </FilterField>
         <FilterField label="Plant capacity" className="max-w-[160px]">
-          <div className={readonlyClass}>{withKtpa(tpdToKtpa(target, product === "cbg" ? CBG_DAYS : PELLET_DAYS))}</div>
+          <div className={readonlyClass}>{product === "cbg" ? `${target} TPD` : withKtpa(tpdToKtpa(target, PELLET_DAYS))}</div>
         </FilterField>
       </FilterBar>
 
